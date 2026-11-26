@@ -174,6 +174,18 @@ export interface DerniereAction {
   annulable_par: number | null
 }
 
+/** What « Maille » does on the piece being knitted when the OF is opened at
+ *  width: the step to take and its wording, decided by the API
+ *  (ETM `lib/maille-ouvert-large-trm.ts`). The phone spells none of it. */
+export interface GuideMaille {
+  conduite: 'couler' | 'couper'
+  titre: string
+  consigne: string
+  bouton: string
+  /** The roll is cut: go on to the fin de pièce confirmation once recorded. */
+  puis_fin_de_piece: boolean
+}
+
 export interface OfContexte {
   IDordre_fabrication: number
   IDmachine: number
@@ -199,6 +211,12 @@ export interface OfContexte {
   }
   compteur: number | null
   derniere_action: DerniereAction | null
+  /** null = ask a length, as on every tubular OF. Optional: an API from before
+   *  the rule does not send it, and the sheet then behaves as it always has. */
+  maille?: GuideMaille | null
+  /** One sentence for the fin de pièce confirmation of a piece that carries a
+   *  maille, or null. */
+  rappel_fin_de_piece?: string | null
 }
 
 export interface TypeDefaut {
@@ -218,7 +236,9 @@ export interface SaisiePayload {
   action: string
   IDbonnetier: number
   appareil?: string
-  defaut?: { type: string; taille?: number }
+  /** `conduite` replaces `taille` for a guided maille: the step the sheet
+   *  showed, which the server checks against the piece before writing. */
+  defaut?: { type: string; taille?: number; conduite?: GuideMaille['conduite'] }
 }
 
 export interface SaisieResultat {

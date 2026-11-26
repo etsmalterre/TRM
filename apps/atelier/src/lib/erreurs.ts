@@ -20,6 +20,8 @@ export function messagePourErreur(e: ApiError): string {
       return 'Un régleur enregistre depuis son propre téléphone.'
     case 'code_invalide':
       return 'Code inconnu ou expiré. Demandez un nouveau code au bureau.'
+    case 'conduite_maille_changee':
+      return "Une autre maille vient d'être déclarée sur cette pièce. Relisez la consigne avant d'enregistrer."
     case 'trop_d_essais':
       return "Trop d'essais. Attendez un quart d'heure avant de réessayer."
   }

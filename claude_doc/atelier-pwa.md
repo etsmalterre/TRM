@@ -258,6 +258,64 @@ maintenant en deux rangées (`components/atelier/SaisieBand.tsx`, ~130 px) :
   de saisie reste neutre** (§46.2) : on marque ce qui NOMME la consigne, jamais la zone où
   on la tape, qui se lirait comme une erreur de validation.
 
+## Maille sur un OF ouvert au large — le rail (2026-11-26, LIVA #1395)
+
+**La règle du métier.** Un rouleau « ouvert au large » est fendu sur sa longueur avant de
+partir : **une** maille coulée n'y est pas un défaut, on la laisse couler jusqu'à la fin de
+la pièce et le rouleau est ouvert dedans. Une **deuxième** sur la même pièce ne peut plus
+être absorbée : on coupe le rouleau, on marque la maille dans laquelle ouvrir, on répare
+avant de relancer.
+
+**Pourquoi ce n'est pas dans la consigne.** Le WinDev ajoutait « Max 1 maille jusqu'à la fin
+de la pièce. Réparer à chaque nouvelle pièce » à la consigne de tout OF créé avec « Ouvert au
+large » coché (197 des 198 OF concernés de 2024-11 à 2026-07). Le port web de la création
+d'OF l'a perdue en août 2026 sans que personne le voie (0 des 32 suivants), jusqu'au ticket
+de Nicolas. Décision de Vincent (2026-11-26) : c'est une règle générale, la recopier dans
+4 OF sur 10 enlève sa valeur à la consigne (§46.2 le signalait déjà) ; savoir que la pièce
+est ouverte au large n'est pas l'affaire du bonnetier, **savoir quoi faire quand la maille
+arrive, si**. Donc ni phrase automatique, ni pastille « Ouvert au large » sur le poste (les
+deux envisagées, écartées) : la règle se déclenche sur l'événement.
+
+- **Une seule source : `ETM/apps/api/src/lib/maille-ouvert-large-trm.ts`** (pur, testé) — le
+  seuil (`MAX_MAILLES_COULEES_PAR_PIECE = 1`), les deux conduites, **tous les textes** et ce
+  que la ligne de défaut porte. Le téléphone n'en épelle aucun.
+- **`GET /atelier/of/:id` porte `maille`** (`null` = on demande une longueur, comme sur tout
+  OF tubulaire ; sinon `{ conduite: 'couler' | 'couper', titre, consigne, bouton,
+  puis_fin_de_piece }`) et `rappel_fin_de_piece`. Entrées : **la case de l'OF**
+  (`ordre_fabrication.ouvert_visiteuse`, pas celle de la référence), une pièce ouverte, et le
+  nombre de mailles déjà déclarées sur cette pièce **par n'importe quel terminal**
+  (`countMailles`, lu seulement sur un OF ouvert au large).
+- **`DefautSheet`** : « Maille » choisie avec un `maille` non nul → **plus de tailles**, un
+  encart (navy « laisser couler », ambre « couper ») et le bouton d'engagement prend le nom
+  du geste : « Laisser couler la maille » / « Couper le rouleau ». ⚠️ L'encart n'est **pas**
+  le bandeau rouge §46, réservé à ce qu'une personne a écrit pour CET OF.
+- **Le téléphone envoie la conduite qu'il a AFFICHÉE** (`defaut.conduite`, à la place de
+  `taille`) et l'API la revérifie : une autre maille déclarée entre-temps sur la pièce →
+  409 `conduite_maille_changee`, rien n'est écrit, l'OF est relu aussitôt et la feuille
+  montre la nouvelle consigne. Un bundle d'avant la règle envoie `taille` et s'écrit comme
+  avant (l'API se déploie d'abord, sans casser un téléphone pas encore rechargé).
+- **Ce qui est écrit** (`ecritureMaille`) : `type_defaut` reste « Maille ». Laissée couler →
+  description « Maille coulée », `taille_cm = 999` (le code « Toute la pièce » que les
+  terminaux écrivent depuis toujours pour ce cas), **`récuperé = 1`** : c'est le drapeau que
+  la visiteuse posait à la main (167 des 303 mailles de bonnetier des OF ouverts au large,
+  contre 14 sur 185 ailleurs — « récupérée » veut bien dire « on a ouvert dedans »). Coupée →
+  « Maille (rouleau coupé) », `taille_cm = 0`, non récupérée : la visiteuse mesure.
+  ⚠️ Pas de tiret cadratin dans une description : il revient en trait d'union d'HFSQL.
+- **Rouleau coupé ⇒ fin de pièce.** Une fois la 2ᵉ maille enregistrée, `SaisieBand` ouvre
+  seul la confirmation « Fin de pièce » (sa version à deux réponses sur un OF « finir le
+  fil »). ⚠️ **Jamais « Terminer OF »** : sur la dernière pièce rien ne s'ouvre, terminer un
+  OF reste un geste voulu. Et toute fin de pièce d'une pièce qui porte une maille affiche
+  « Réparez la maille avant de lancer la pièce suivante » — l'autre moitié de la phrase du
+  legacy.
+- **Fiche de réglage** : « Ouvert au large » et « Maille d'ouverture » se lisent désormais
+  sur l'OF et non sur la référence (écart au legacy ; 3 OF sur 600 différaient).
+- ⚠️ **La case « Ouvert au large » de l'OF est porteuse** : elle décidait déjà la cadence de
+  visitage (toutes les pièces), elle décide maintenant le rail. Oubliée à la création, le
+  téléphone redemande une longueur sans rien dire.
+- ⚠️ Les terminaux Android legacy encore en service demandent toujours une longueur ; leurs
+  mailles comptent quand même dans le rang (1ʳᵉ / 2ᵉ) vu par la PWA.
+- Au visitage : `claude_doc/production-visitage.md` § « Maille coulée ».
+
 ## Le bonnetier voit moins que le régleur (2026-09-22)
 
 Quatre retraits demandés par Vincent le 2026-09-22, tous côté bonnetier, le régleur inchangé.

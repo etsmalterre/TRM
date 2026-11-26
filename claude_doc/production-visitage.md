@@ -143,6 +143,21 @@ les requêtes SQL y survivent en clair) + une sonde de la base. Dossier complet 
     la moitié droite nomme la cible — avec **deux modes nommés** elle écrit les deux côte à
     côte et laisse deviner lequel est lequel. La flèche `ArrowLeftRight` est ce qui dit
     qu'on peut cliquer : sans elle une pastille pleine se lit comme un statut figé.
+- **« Maille coulée » (2026-11-26, LIVA #1395).** Sur un OF ouvert au large, la première
+  maille d'une pièce est laissée couler et le rouleau est ouvert dedans (règle et écriture :
+  `ETM/apps/api/src/lib/maille-ouvert-large-trm.ts`, côté téléphone `claude_doc/atelier-pwa.md`
+  § « Maille sur un OF ouvert au large »). Elle arrive au poste **déjà récupérée** (pastille
+  verte), libellée « Maille coulée » (`defaut.coulee` sur la réponse, dérivé de la
+  description — `type_defaut` reste « Maille »), **sans champ de longueur** tant qu'elle est
+  récupérée : le 999 du terminal est un code, pas une mesure. La visiteuse garde la main —
+  décocher (« le rouleau n'a pas été ouvert dedans ») en refait une maille ordinaire avec sa
+  longueur à saisir. `POST /valider` n'a pas changé : un drapeau identique à la source reste
+  un simple UPDATE. La maille « rouleau coupé » (2ᵉ de la pièce) arrive en maille normale à
+  0 cm, à mesurer. Tant qu'une maille coulée reste récupérée sur la pièce, la rangée
+  « Pièce » porte **« Ouvrir dans la maille coulée »** (ambre + ciseaux, l'habillage de la
+  pastille « Ouvrir au large » de l'en-tête qu'elle complète) : la pastille verte seule se
+  lisait « rien à faire ». Au niveau de la pièce, pas du rouleau — une coupe ne change pas
+  où court la maille.
 - ⚠️ **La carte d'un rouleau porte la teinte de son choix SUR SON CORPS** (bord 2 px, bandeau
   d'en-tête à 20 %, corps à 10 % — remonté le 2026-08-27, la version d'origine à filet fin +
   lavis 5 % se lisait comme deux cartes blanches à bout de bras). Conséquence pour toute

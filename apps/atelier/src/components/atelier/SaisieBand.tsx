@@ -24,7 +24,12 @@
 //  - Pause / play is the régleur's Interrompre / Relancer OF pair as one square
 //    button carrying the métier list's state glyph: blue ⏸, green ▶ while the
 //    OF stands interrupted.
-//  - Défaut opens DefautSheet, which is its own confirmation.
+//  - Défaut opens DefautSheet, which is its own confirmation. On an OF opened
+//    at width a second maille on the piece means cutting the roll: once it is
+//    recorded the band goes on to the Fin de pièce confirmation by itself
+//    (never to « Terminer OF » — that one ends the OF and stays a deliberate
+//    tap), and every fin de pièce of a piece carrying a maille reminds to
+//    repair before the next one (`of.rappel_fin_de_piece`).
 //
 // Failures render INLINE as text, never a toast (§45.3): at a machine a toast is
 // missed, and a missed failure means the bonnetier believes they recorded
@@ -45,6 +50,7 @@ import {
   Pause,
   Play,
   ShieldAlert,
+  Wrench,
 } from 'lucide-react'
 import {
   fetchLookupsDefauts,
@@ -127,6 +133,10 @@ export function SaisieBand({
     },
     onError: (e: Error & { status?: number }) => {
       setErreur(messagePourErreur(e))
+      // A 409 means the OF moved under the phone (another terminal advanced
+      // it, or declared the maille that changes this sheet's instruction):
+      // read it again now rather than at the next poll.
+      if (e.status === 409) qc.invalidateQueries({ queryKey: ['atelier', 'of', of.IDordre_fabrication] })
     },
   })
 
@@ -138,14 +148,15 @@ export function SaisieBand({
       ? 'Enregistrement en cours…'
       : null
 
-  function enregistrer(action: ActionAtelier, defaut?: SaisiePayload['defaut']) {
+  function enregistrer(action: ActionAtelier, defaut?: SaisiePayload['defaut'], puis: Feuille | null = null) {
     if (!identite) return
     setErreur(null)
     mut.mutate(
       { action, IDbonnetier: identite.id, defaut },
       // Only the défaut sheet stays open during the write, so a refusal lands
-      // inside it with the chosen type still selected.
-      { onSuccess: () => setFeuille(null) },
+      // inside it with the chosen type still selected. `puis` is the sheet the
+      // recorded action leads to (a cut roll → fin de pièce), or none.
+      { onSuccess: () => setFeuille(puis) },
     )
   }
 
@@ -161,6 +172,15 @@ export function SaisieBand({
   const lancement = a('Lancement OF')
   const fin: ActionAtelier | null = a('Terminer OF') ? 'Terminer OF' : a('Fin de pièce') ? 'Fin de pièce' : null
   const pause: ActionAtelier | null = a('Relancer OF') ? 'Relancer OF' : a('Interrompre OF') ? 'Interrompre OF' : null
+  const guideMaille = of.maille ?? null
+  // Where a cut roll leads: the piece ends there. « Terminer OF » is never
+  // opened on the operator's behalf.
+  const feuilleFinDePiece: Feuille | null = a('Fin de pièce')
+    ? a('Dernière pièce')
+      ? { kind: 'fin', ofId }
+      : { kind: 'confirmer', action: 'Fin de pièce', ofId }
+    : null
+  const rappelFin = of.rappel_fin_de_piece ?? null
   const avecNettoyage = of.nb_nettoyages_requis > 0
   const nettoyagesFaits = Math.min(of.nb_nettoyages_faits, of.nb_nettoyages_requis)
 
@@ -302,9 +322,12 @@ export function SaisieBand({
         <ConfirmSheet
           titre={<>Voulez-vous vraiment enregistrer&nbsp;?</>}
           detail={
-            feuille.action === 'Dernière pièce' || feuille.action === 'Terminer OF'
-              ? `${metier} — ${feuille.action} · l'OF ${ofId} sera terminé`
-              : `${metier} — ${feuille.action}`
+            <>
+              {feuille.action === 'Dernière pièce' || feuille.action === 'Terminer OF'
+                ? `${metier} — ${feuille.action} · l'OF ${ofId} sera terminé`
+                : `${metier} — ${feuille.action}`}
+              {finDePiece(feuille.action) && <Rappel texte={rappelFin} />}
+            </>
           }
           oui={
             feuille.action === 'Dernière pièce' || feuille.action === 'Terminer OF'
@@ -324,7 +347,12 @@ export function SaisieBand({
       {feuille?.kind === 'fin' && (
         <ConfirmSheet
           titre={<>Voulez-vous vraiment enregistrer&nbsp;?</>}
-          detail={`${metier} — Fin de pièce`}
+          detail={
+            <>
+              {`${metier} — Fin de pièce`}
+              <Rappel texte={rappelFin} />
+            </>
+          }
           oui="Oui, fin de pièce"
           icone={ICONES['Fin de pièce']}
           alternative={{
@@ -345,10 +373,13 @@ export function SaisieBand({
           metier={metier}
           piece={of.piece_en_cours.numero_affiche}
           lookups={lookups.data}
+          maille={guideMaille}
           enCours={mut.isPending}
           bloque={identite ? null : "Personne n'est identifié sur ce poste."}
           erreur={erreur}
-          onEnregistrer={(d) => enregistrer('Défaut', d)}
+          onEnregistrer={(d) =>
+            enregistrer('Défaut', d, d.conduite && guideMaille?.puis_fin_de_piece ? feuilleFinDePiece : null)
+          }
           onClose={() => {
             setFeuille(null)
             setErreur(null)
@@ -356,6 +387,26 @@ export function SaisieBand({
         />
       )}
     </div>
+  )
+}
+
+/** The three actions that close the piece on the machine. */
+const finDePiece = (action: ActionAtelier) =>
+  action === 'Fin de pièce' || action === 'Terminer OF' || action === 'Dernière pièce'
+
+/** The standing reminder of a fin de pièce: something the hands must do before
+ *  the next piece, so it is a boxed warning and not a line of grey context
+ *  (Vincent, 2026-11-26 — as plain text it was read past). Amber, the défaut
+ *  sheet's « couper » block: red on this screen is the consigne a person wrote
+ *  for THIS OF (§46), usually visible right above the sheet, and a refusal.
+ *  Spans, because ConfirmSheet renders its detail inside a <p>. */
+function Rappel({ texte }: { texte: string | null }) {
+  if (!texte) return null
+  return (
+    <span className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-foreground">
+      <Wrench className="h-5 w-5 flex-shrink-0 mt-0.5 text-amber-700" />
+      <span className="text-base font-semibold leading-snug">{texte}</span>
+    </span>
   )
 }
 

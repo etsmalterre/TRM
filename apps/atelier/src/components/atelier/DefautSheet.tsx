@@ -9,15 +9,24 @@
 // Same 64 px gold commit + 64 px Annuler as every sheet of the app; the commit's
 // `title` names why it is disabled (§45.3) and a refusal renders inline, inside
 // the sheet, which stays open so nothing typed is lost.
+//
+// « Maille » on an OF opened at width (2026-11-26, LIVA #1395) asks no length:
+// the roll is slit open before it ships, so the first maille of a piece is left
+// to run — the roll is opened along it — and a second one means cutting the
+// roll. The sheet then shows that step in place of the sizes and its commit
+// button names it (`maille`, served with the OF: the rule and its wording are
+// the API's, lib/maille-ouvert-large-trm.ts). It is the workshop's standing
+// rule, which is why it lives here and not in every OF's consigne.
 import { useState } from 'react'
-import { Loader2, ShieldAlert, AlertTriangle } from 'lucide-react'
-import type { LookupsDefauts } from '@/lib/atelier-api'
+import { Loader2, ShieldAlert, AlertTriangle, ArrowDownToLine, Scissors } from 'lucide-react'
+import type { GuideMaille, LookupsDefauts } from '@/lib/atelier-api'
 import { cn } from '@/lib/utils'
 
 export function DefautSheet({
   metier,
   piece,
   lookups,
+  maille,
   enCours,
   bloque,
   erreur,
@@ -27,24 +36,30 @@ export function DefautSheet({
   metier: string
   piece: number
   lookups: LookupsDefauts | undefined
+  /** The guided step for a maille on this piece, or null to ask a length. */
+  maille: GuideMaille | null
   enCours: boolean
   /** A reason the band cannot write at all (nobody identified), or null. */
   bloque: string | null
   erreur: string | null
-  onEnregistrer: (defaut: { type: string; taille?: number }) => void
+  onEnregistrer: (defaut: { type: string; taille?: number; conduite?: GuideMaille['conduite'] }) => void
   onClose: () => void
 }) {
   const [type, setType] = useState<string | null>(null)
   const [taille, setTaille] = useState<number | null>(null)
 
   const unite = type ? lookups?.types.find((t) => t.type === type)?.unite ?? null : null
+  // Read from the prop on every render: the OF is polled, so if another phone
+  // declares a maille on this piece the step changes under the open sheet.
+  const guide = type === 'Maille' ? maille : null
 
   // One branch per precondition, so the disabled button always says why.
   const empeche = ((): string | null => {
     if (bloque) return bloque
     if (!type) return 'Choisissez le type de défaut.'
-    // Only cm-types carry a size — the legacy's own rule.
-    if (unite === 'cm' && taille === null) return 'Choisissez la taille du défaut.'
+    // Only cm-types carry a size — the legacy's own rule. A guided maille
+    // carries none: its step is the answer.
+    if (!guide && unite === 'cm' && taille === null) return 'Choisissez la taille du défaut.'
     if (enCours) return 'Enregistrement en cours…'
     return null
   })()
@@ -81,7 +96,27 @@ export function DefautSheet({
           ))}
         </Groupe>
 
-        {unite === 'cm' && (
+        {guide && (
+          // An instruction for the hands, but not a consigne: the red callout
+          // (§46) stays for what a person wrote about THIS OF. Navy while the
+          // maille runs, amber when the roll has to be cut.
+          <div
+            className={cn(
+              'flex items-start gap-3 rounded-xl border p-3',
+              guide.conduite === 'couper' ? 'border-amber-500/40 bg-amber-500/10' : 'border-primary/20 bg-primary/5',
+            )}
+          >
+            <span className={cn('flex-shrink-0 mt-0.5', guide.conduite === 'couper' ? 'text-amber-700' : 'text-primary')}>
+              {guide.conduite === 'couper' ? <Scissors className="h-6 w-6" /> : <ArrowDownToLine className="h-6 w-6" />}
+            </span>
+            <div className="min-w-0">
+              <div className="text-base font-semibold leading-tight">{guide.titre}</div>
+              <p className="text-base mt-1">{guide.consigne}</p>
+            </div>
+          </div>
+        )}
+
+        {!guide && unite === 'cm' && (
           <Groupe titre="Taille">
             {lookups?.tailles.map((t, i) => (
               <Chip
@@ -105,15 +140,23 @@ export function DefautSheet({
           <button
             type="button"
             disabled={empeche !== null}
-            title={empeche ?? `Enregistrer le défaut « ${type} » sur ${metier}`}
+            title={empeche ?? (guide ? `${guide.bouton} — ${metier}` : `Enregistrer le défaut « ${type} » sur ${metier}`)}
             onClick={() => {
               if (empeche || !type) return
-              onEnregistrer({ type, ...(taille !== null ? { taille } : {}) })
+              onEnregistrer(guide ? { type, conduite: guide.conduite } : { type, ...(taille !== null ? { taille } : {}) })
             }}
             className="w-full h-16 rounded-xl bg-gold text-gold-foreground text-lg font-semibold flex items-center justify-center gap-2 shadow active:opacity-90 disabled:opacity-40 disabled:shadow-none"
           >
-            {enCours ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldAlert className="h-5 w-5" />}
-            Enregistrer le défaut
+            {enCours ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : guide?.conduite === 'couper' ? (
+              <Scissors className="h-5 w-5" />
+            ) : guide ? (
+              <ArrowDownToLine className="h-5 w-5" />
+            ) : (
+              <ShieldAlert className="h-5 w-5" />
+            )}
+            {guide ? guide.bouton : 'Enregistrer le défaut'}
           </button>
           <button
             type="button"

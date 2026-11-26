@@ -85,6 +85,10 @@ interface DefautRow {
   id: number
   type_defaut: string
   description: string | null
+  /** A maille the bonnetier left to run on an OF opened at width: the roll is
+   *  to be opened along it, and it arrives already récupérée (API
+   *  lib/maille-ouvert-large-trm.ts). Absent from an API older than the rule. */
+  coulee?: boolean
   taille_cm: number
   nombre: number
   unite: 'cm' | 'nb'
@@ -520,6 +524,11 @@ export function ProductionVisitage() {
 
   const poidsOk = rouleaux.length > 0 && rouleaux.every((r) => (parseFloat(r.poids.replace(',', '.')) || 0) > 0)
   const canValider = identified && !!piece && poidsOk && canSaisir
+  // The piece carries a maille its bonnetier LEFT TO RUN (OF opened at width)
+  // and the visiteuse has not taken it back: the roll is to be opened along it.
+  // Piece-level on purpose — a cut does not change where the maille runs, and
+  // the pill only sits on one of the rolls.
+  const ouvrirDansLaMaille = rouleaux.some((r) => r.defauts.some((d) => !!d.coulee && d.recupere === 1))
 
   const [lastLabels, setLastLabels] = useState<LastLabels | null>(null)
 
@@ -831,6 +840,20 @@ export function ProductionVisitage() {
                   <Scissors className="h-3.5 w-3.5 mr-1.5" />Couper
                 </Button>
               </div>
+
+              {/* What her hands do with this piece, said where she works it —
+                  the green « Maille coulée » pill alone reads as « nothing to
+                  do » (Vincent, 2026-11-26). Dressed like the header's « Ouvrir
+                  au large » badge it completes: same amber, same scissors. */}
+              {ouvrirDansLaMaille && (
+                <span
+                  className="flex-shrink-0 flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-sm font-semibold text-amber-900"
+                  title="Le bonnetier a laissé couler cette maille pour que le rouleau soit ouvert dedans. S'il y en a deux, ouvrir dans celle qu'il a marquée."
+                >
+                  <Scissors className="h-4 w-4 flex-shrink-0" />
+                  Ouvrir dans la maille coulée
+                </span>
+              )}
 
               <div className="flex-1" />
 
@@ -1532,6 +1555,11 @@ function DefautPill({ defaut, hasLeft, hasRight, onMove, onToggleRecupere, onCha
   onDelete: () => void
 }) {
   const recupere = defaut.recupere === 1
+  // « Maille coulée »: named for what the visiteuse does with it. While it
+  // stands récupérée it carries no length (the terminal's 999 is a bucket code,
+  // not a measure); taken back, it is an ordinary maille and she keys one.
+  const coulee = !!defaut.coulee
+  const par = defaut.spotteur_nom || 'le bonnetier'
 
   // The move arrows live OUTSIDE the pill, pinned to the card's edges, and the
   // ✕ stays inside it. Moving a defect is the most-used gesture while
@@ -1552,19 +1580,26 @@ function DefautPill({ defaut, hasLeft, hasRight, onMove, onToggleRecupere, onCha
           ? 'bg-emerald-500/25 text-emerald-900 border-emerald-600/50'
           : 'bg-red-500/25 text-red-900 border-red-500/50',
       )}>
-        <span className="font-medium truncate" title={defaut.description ?? defaut.type_defaut}>
-          {defaut.type_defaut}
+        <span
+          className="font-medium truncate"
+          title={coulee
+            ? `Laissée couler par ${par} — ouvrir le rouleau dans cette maille`
+            : defaut.description ?? defaut.type_defaut}
+        >
+          {coulee ? 'Maille coulée' : defaut.type_defaut}
         </span>
         <div className="flex-1" />
-        <QteField defaut={defaut} onChange={onChangeQte} />
+        {!(coulee && recupere) && <QteField defaut={defaut} onChange={onChangeQte} />}
 
         {defaut.origine === 'bonnetier' && (
           <button
             type="button"
             onClick={onToggleRecupere}
             title={recupere
-              ? `Récupéré — cliquer pour annuler (déclaré par ${defaut.spotteur_nom || 'le bonnetier'})`
-              : `Marquer récupéré (déclaré par ${defaut.spotteur_nom || 'le bonnetier'})`}
+              ? coulee
+                ? `À ouvrir dedans — cliquer si le rouleau n'a pas été ouvert dans cette maille (laissée couler par ${par})`
+                : `Récupéré — cliquer pour annuler (déclaré par ${par})`
+              : `Marquer récupéré (déclaré par ${par})`}
             className="flex-shrink-0 h-6 w-6 inline-flex items-center justify-center rounded hover:bg-black/10"
           >
             <Check className={cn('h-3.5 w-3.5', recupere ? 'opacity-100' : 'opacity-40')} />
