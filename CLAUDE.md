@@ -464,6 +464,10 @@ Vincent). Dossier § « Livrer des cols / bandes ». Suivi par la production : `
   une phrase (miroir ≠ native), « Rouvrir » direct. La commande soldée quitte « En cours »
   aussitôt — voulu ; ne pas réintroduire le « ghost » ni les tuiles de bilan (essayés,
   retirés). Dossier § « Solder ».
+- ⚠️ **Un miroir peut disparaître sous les yeux de TRM** (LIVA #1399) : ETM supprime sa
+  commande sst, le miroir part avec. Un **404** sur l'état ou le détail = « supprimée par
+  Ets Malterre » (`lib/commande-etat-error.ts`, `dropGoneCommande`), jamais la phrase sur
+  les OF / rouleaux, réservée au 409 `commande_non_terminee`.
 - **Tarif suggéré = `max(PrixDeRevientTRM / 0,7, ref_ecru.prix)`**, la base retenue telle
   quelle quand elle gagne — **la même règle que `trmLinePrix`** (sous-traitance ETM → TRM,
   colle au WinDev) depuis le 2026-09-11 (LIVA #1151). La règle « base = plancher sur le coût »

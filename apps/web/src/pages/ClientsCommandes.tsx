@@ -28,9 +28,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription,
+} from '@/components/ui/alert-dialog'
 import { UrgenceIcon, type UrgenceLigne } from '@etm/components/sst/UrgenceIcon'
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard'
 import { useAutoSelectFirst } from '@/hooks/useAutoSelectFirst'
+import { clotureBlockerLabels, etatErrorMessage, goneMessage, isCommandeGone, readEtatError } from '@/lib/commande-etat-error'
 import {
   ShoppingCart,
   Search,
@@ -254,12 +258,7 @@ interface ClotureCheck {
  *  (decision of 2026-09-02 with the atelier, LIVA #1100). */
 function clotureBlockers(c: CommandeDetail): string[] {
   if (c.est_soldee === 1 || !c.cloture || c.cloture.possible) return []
-  const out: string[] = []
-  const of = c.cloture.of_ouverts
-  const r = c.cloture.rouleaux_non_expedies
-  if (of > 0) out.push(`${of} OF non terminé${of > 1 ? 's' : ''}`)
-  if (r > 0) out.push(`${r} rouleau${r > 1 ? 'x' : ''} non expédié${r > 1 ? 's' : ''}`)
-  return out
+  return clotureBlockerLabels(c.cloture.of_ouverts, c.cloture.rouleaux_non_expedies)
 }
 
 interface ClientLite { IDclient: number; nom: string; IDmode_paiement?: number; IDecheance?: number }
@@ -484,6 +483,9 @@ export function ClientsCommandes() {
   // « Rouvrir » stays direct — it is the undo.
   const [solderConfirmOpen, setSolderConfirmOpen] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
+  // An order that was on screen and no longer exists (LIVA #1399): the
+  // sentence that says so, shown once while the card leaves the list.
+  const [goneNotice, setGoneNotice] = useState<string | null>(null)
   const [emailOpen, setEmailOpen] = useState(false)
 
   // Edit-mode header draft.
@@ -511,10 +513,13 @@ export function ClientsCommandes() {
     queryFn: () => apiFetch(`/commandes-trm?status=${statusFilter}&q=${encodeURIComponent(debouncedQuery)}&limit=200`),
   })
 
-  const { data: detail, isLoading: detailLoading } = useQuery<CommandeDetail>({
+  const { data: detail, isLoading: detailLoading, error: detailError } = useQuery<CommandeDetail>({
     queryKey: ['commande-trm', selectedId],
     queryFn: () => apiFetch(`/commandes-trm/${selectedId}`),
     enabled: selectedId !== null,
+    // A 404 is an answer, not a hiccup: the order was deleted (see
+    // dropGoneCommande below). Retrying it only keeps the ghost on screen.
+    retry: (failureCount, err) => !isCommandeGone(err) && failureCount < 1,
     // The detail carries `cloture` (OFs still open, rolls not shipped), a
     // verdict on state that moves OUTSIDE this screen — the OF screen, the
     // phone, the visitage poste. Under the app-wide 5-minute staleTime a
@@ -535,6 +540,38 @@ export function ClientsCommandes() {
     queryClient.invalidateQueries({ queryKey: ['commande-trm-ordres'] })
     queryClient.invalidateQueries({ queryKey: ['commande-trm-expeditions'] })
   }, [queryClient, selectedId])
+
+  // The order no longer exists — on a mirror, ETM deleted its sous-traitant
+  // order and the mirror went with it (LIVA #1399: « Solder » clicked 17 s
+  // after that delete, on a card the 5-minute list cache still showed). Take
+  // the card off every cached list, move the selection on like a delete does
+  // (mps_designer §25.2: next row computed BEFORE invalidating), and say what
+  // happened — but only for an order the user actually had on screen: a dead
+  // ?commande= link just falls back to the list.
+  const dropGoneCommande = useCallback((id: number) => {
+    const seen = queryClient.getQueryData<CommandeDetail>(['commande-trm', id])
+    const cached = queryClient.getQueryData<CommandeListRow[]>(['commandes-trm', statusFilter, debouncedQuery]) ?? []
+    const remaining = cached.filter((c) => c.IDcommande_client !== id)
+    queryClient.setQueriesData<CommandeListRow[]>(
+      { queryKey: ['commandes-trm'] },
+      (old) => old?.filter((c) => c.IDcommande_client !== id),
+    )
+    queryClient.removeQueries({ queryKey: ['commande-trm', id] })
+    queryClient.invalidateQueries({ queryKey: ['commandes-trm'] })
+    setIsEditing(false)
+    setSolderConfirmOpen(false)
+    setDeleteConfirmOpen(false)
+    setProgressionLineId(null)
+    setSelectedId(remaining.length > 0 ? remaining[0].IDcommande_client : null)
+    if (seen) setGoneNotice(goneMessage(seen.numero ?? seen.IDcommande_client, seen.is_mirror))
+  }, [queryClient, statusFilter, debouncedQuery])
+
+  // Same verdict when the detail itself answers 404 — re-selecting the card
+  // or coming back to the tab refetches it (staleTime 0), so a deleted order
+  // leaves the screen without waiting for the list's own refresh.
+  useEffect(() => {
+    if (selectedId !== null && isCommandeGone(detailError)) dropGoneCommande(selectedId)
+  }, [detailError, selectedId, dropGoneCommande])
 
   const startEdit = useCallback(() => {
     if (!detail) return
@@ -635,17 +672,25 @@ export function ClientsCommandes() {
   })
 
   const toggleEtatMut = useMutation({
-    mutationFn: (newEtat: number) => apiFetch(`/commandes-trm/${selectedId}/etat`, {
+    // The id travels with the call (mps_designer §25.2): onError must speak
+    // about the order that was clicked, whatever is selected by then.
+    mutationFn: ({ id, etat }: { id: number; etat: number }) => apiFetch(`/commandes-trm/${id}/etat`, {
       method: 'PUT',
-      body: JSON.stringify({ est_soldee: newEtat }),
+      body: JSON.stringify({ est_soldee: etat }),
     }),
     // The soldée commande leaves « En cours » on the refetch and the
     // auto-select moves on to the next card — wanted (Vincent, 2026-09-17):
     // the confirmation is the safety, the list stays a to-do list.
     onSuccess: () => { setSolderConfirmOpen(false); invalidateAll() },
-    onError: () => {
+    // Each refusal says its own reason (LIVA #1399 — one sentence about OF
+    // and rouleaux used to answer everything, a deleted order included), and
+    // the screen is re-read so it shows what the server just judged.
+    onError: (err, { id }) => {
       setSolderConfirmOpen(false)
-      setWriteError("Changement d'état refusé — une commande ETM ne se solde qu'une fois tous ses OF terminés et tous ses rouleaux expédiés.")
+      const e = readEtatError(err)
+      if (e.kind === 'gone') { dropGoneCommande(id); return }
+      invalidateAll()
+      setWriteError(etatErrorMessage(e))
     },
   })
 
@@ -751,7 +796,7 @@ export function ClientsCommandes() {
             editIDAdresseFacturation={editIDAdresseFacturation} onEditIDAdresseFacturationChange={setEditIDAdresseFacturation}
             editIDAdresseLivraison={editIDAdresseLivraison} onEditIDAdresseLivraisonChange={setEditIDAdresseLivraison}
             onToggleEtat={() => {
-              if (detail?.est_soldee === 1) toggleEtatMut.mutate(0)
+              if (detail?.est_soldee === 1) toggleEtatMut.mutate({ id: detail.IDcommande_client, etat: 0 })
               else setSolderConfirmOpen(true)
             }}
             isTogglingEtat={toggleEtatMut.isPending}
@@ -795,19 +840,12 @@ export function ClientsCommandes() {
           onOpenChange={setSolderConfirmOpen}
           commande={detail}
           isPending={toggleEtatMut.isPending}
-          onConfirm={() => toggleEtatMut.mutate(1)}
+          onConfirm={() => toggleEtatMut.mutate({ id: detail.IDcommande_client, etat: 1 })}
         />
       )}
 
-      <ConfirmDialog
-        open={writeError !== null}
-        variant="default"
-        title="Action impossible"
-        description={writeError ?? ''}
-        confirmLabel="Fermer"
-        onCancel={() => setWriteError(null)}
-        onConfirm={() => setWriteError(null)}
-      />
+      <NoticeDialog title="Action impossible" message={writeError} onClose={() => setWriteError(null)} />
+      <NoticeDialog title="Commande supprimée" message={goneNotice} onClose={() => setGoneNotice(null)} />
 
       {/* Confirmation de commande — the PDF is the attachment AND the preview
           pane. No CGV rides along, unlike ETM's confirmation: those are ETS
@@ -3128,6 +3166,29 @@ function StatusFooter({ etat, onToggle, isToggling, disabled, disabledReason }: 
         <ActionIcon className="h-3.5 w-3.5" />{actionLabel}
       </button>
     </div>
+  )
+}
+
+// ── Notice — something happened, nothing to decide ─────────────
+
+/** One sentence and « Fermer ». Not a ConfirmDialog: that one always offers
+ *  « Annuler » next to its action, and there is nothing to cancel here. Open
+ *  while `message` is set; the last sentence stays during the close animation. */
+function NoticeDialog({ title, message, onClose }: { title: string; message: string | null; onClose: () => void }) {
+  const lastMessage = useRef('')
+  if (message !== null) lastMessage.current = message
+  return (
+    <AlertDialog open={message !== null} onOpenChange={(o) => { if (!o) onClose() }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{message ?? lastMessage.current}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="mt-4">
+          <Button onClick={onClose} autoFocus>Fermer</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
