@@ -61,7 +61,7 @@ export const AIDES: Record<Indicateur, string> = {
     'Les jours où sa pause est restée à 20 min ou moins. Seules comptent les pauses pointées au bouton Pause : une sortie entre deux pointages (un arrangement) n’est pas une pause, et un jour sans pause pointée sort des chiffres.',
   ponctualite: 'Pas plus de 5 min de retard à l’arrivée, pas de départ plus de 5 min avant la fin du poste.',
   pieces_laissees:
-    'La part de ses postes qui ont laissé 5 pièces ou plus à visiter à l’équipe suivante : pièces finies pendant le poste, hors ses 30 dernières minutes, pas encore visitées quand il pointe sa sortie. Un poste en laisse 3 en temps normal. Moins, c’est mieux. Deux bonnetiers qui partent ensemble ont le même poste : il compte pour les deux.',
+    'Une tendance, à prendre avec des pincettes : un recoupement de la pointeuse et des pièces, pas une mesure exacte. La part de ses postes qui ont laissé 5 pièces ou plus à visiter : pièces finies pendant le poste, hors ses 30 dernières minutes, pas encore visitées quand il pointe sa sortie (un poste en laisse 3 en temps normal). Moins, c’est mieux. Deux bonnetiers qui partent ensemble ont le même poste, il compte pour les deux ; celui qui part avant son binôme peut se voir compter une pièce que l’autre a visitée ensuite. À lire avec l’onglet Visites : qui visite plus laisse moins.',
 }
 
 export const LIBELLES_TACHE: Record<Tache, string> = {

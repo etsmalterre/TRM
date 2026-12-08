@@ -401,7 +401,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         detail={pause ? `Sa pause moyenne par jour, à la minute près, de la plus courte à la plus longue. ${AIDES.pauses}` : AIDES[indicateur]}
         resume={pause
           ? (equipeMin !== null ? `Moyenne ${fmtMin(equipeMin)}${objectif !== null ? ` · objectif ${fmtPct(objectif)} des jours à 20 min ou moins` : ''}` : undefined)
-          : equipe !== null ? `Moyenne ${fmtPct(equipe)}${objectif !== null ? ` · objectif ${fmtPct(objectif)}` : ''}` : undefined}
+          : equipe !== null ? `${compte ? 'Tendance, à prendre avec des pincettes · ' : ''}Moyenne ${fmtPct(equipe)}${objectif !== null ? ` · objectif ${fmtPct(objectif)}` : ''}` : undefined}
       >
         <ul className="divide-y divide-border/50">
           {rang.map((b) => (
@@ -430,7 +430,13 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
                     {b.pauses.sansPause > 0 && ` · ${b.pauses.sansPause} ${b.pauses.sansPause > 1 ? 'jours' : 'jour'} sans pause pointée`}
                   </span>
                 )}
-                {!pause && indicateur !== 'travail' && <span>{detailDe(b, indicateur)}{b.horaire && ` · horaire de journée, ${b.horaire}`}</span>}
+                {!pause && indicateur !== 'travail' && (
+                  <span>
+                    {detailDe(b, indicateur)}{b.horaire && ` · horaire de journée, ${b.horaire}`}
+                    {/* Read with the Visites tab: who visits more leaves less (Vincent 2026-12-08). */}
+                    {indicateur === 'pieces_laissees' && <> · visites <span className="font-medium text-foreground">{fmtPct(b.taches.visitages.part)}</span></>}
+                  </span>
+                )}
                 {indicateur === 'travail' && TACHES.map((t) => (
                   <span key={t} className="tabular-nums">
                     {LIBELLES_TACHE[t]} <span className="font-medium text-foreground">{fmtPct(b.taches[t].part)}</span>

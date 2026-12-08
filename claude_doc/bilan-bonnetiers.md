@@ -83,7 +83,11 @@
   ou plus** (`SEUIL_POSTE_CHARGE`), plus bas = mieux (`plusBasMieux`), **sans objectif**, groupe
   **Production**. ⚠️ Deux qui partent ensemble ont le même poste, il compte pour les deux : c'est une vue
   d'équipe, **hors de la vue d'un bonnetier et du PDF** (`horsBilanIndividuel` ; ouvrir un bonnetier depuis
-  cet onglet l'ouvre sur Travail). Sert à répondre aux plaintes « ils nous laissent trop de pièces ».
+  cet onglet l'ouvre sur Travail). Sert à répondre aux plaintes « ils nous laissent trop de pièces ». **Présenté comme une tendance « à prendre avec des
+  pincettes »** (aide + en-tête) et **lu avec les Visites** : sous chaque ligne, sa part des visites (S2
+  2026 : Anaïs 150 % / 13 %, Daunovan 108 % / 17 %, Angélique 80 % / 22 %, Marie 60 % / 24 % — qui visite
+  plus laisse moins). Limite connue, non corrigée (choix de Vincent) : celui qui part avant son binôme
+  peut se voir compter une pièce que l'autre a visitée ensuite.
 - **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime), ⚠️ **seulement pour les
   pauses** (`AVEC_OBJECTIF` ; Vincent 2026-12-08). **Pas d'objectif
   sur les jours à l'heure** (retiré le même jour) : être à l'heure est la règle, tous les jours ; le
