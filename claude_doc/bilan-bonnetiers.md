@@ -131,7 +131,7 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 - **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.
 - **PDF** : sous le titre, une **note de lecture** (Vincent 2026-12-08) : une tendance, pas une mesure exacte ;
   quatre tâches seulement, le reste du travail (garnir, nettoyer l'atelier) supposé partagé ; quelques points ne
-  disent rien ; côté pointeuse, jour hors planning ou absence déclarée non jugé. `GET /pdf?du&au[&b=id]`, cadre Malterre (`companyTrm`), chaque bonnetier sur une nouvelle
+  disent rien ; côté pointeuse, jour sur d'autres horaires que le planning (échange d'équipe) ou absence déclarée non jugé. `GET /pdf?du&au[&b=id]`, cadre Malterre (`companyTrm`), chaque bonnetier sur une nouvelle
   feuille (tous si `b` absent). Refait le 2026-12-08 (Vincent) en deux parties : **« Le bilan de X »** = la
   carte de l'écran sur papier (Part du travail en grande case grise, quatre tâches en couleur, Pointeuse en
   bleu ; **le chiffre et sa barre seuls** : ni écart, ni compte, ni sous-titre, retirés par Vincent le même
