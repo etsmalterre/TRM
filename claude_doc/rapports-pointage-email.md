@@ -84,12 +84,12 @@ minute from 31 s up (n8n rule).
 
 Two populations:
 - **On shift** = the salarié's bonnetier (`lst_salarie.id_mps`) has a `planning_bonnetier`
-  row starting that day. Late > planned start + 5 min, early < planned end − 10 min, total
+  row starting that day. Late > planned start + 5 min, early < planned end − 5 min (10 from 2026-10-05 to 2026-12-08), total
   pause > **20 min**. The gap between two lines counts as pause. Planned but never clocked
   → listed, « aucun pointage ».
 - **Day hours** = everyone else, expected **09:00–12:00 / 14:00–18:00** (18:00 assumed —
   Vincent wrote 20:00, the real departures are ~18:00; confirm). Late > 09:05, back from
-  lunch > 14:05, leaving < 17:50, one line across 12:00–14:00 = « pause de midi non
+  lunch > 14:05, leaving < 17:55, one line across 12:00–14:00 = « pause de midi non
   pointée ». The lunch gap is **not** a pause.
 - Both: an open line followed by another line = « sortie non pointée entre X et Y » (n8n
   hid it and inflated the day); an open last line = « fin de poste non pointée ».
@@ -98,7 +98,7 @@ Two populations:
   — Vincent: the overlap is time the company pays for and does not need, and shift workers
   who hand over early are meant to change the habit. Exactly 10 min is in order (like 5
   min late).
-- **Since 2026-10-05** (the 02/10 report, Mickael): leaving early gets **10 min**, not 5
+- **Since 2026-10-05** (the 02/10 report, Mickael; departure part superseded 2026-12-08, below): leaving early gets **10 min**, not 5
   (`DEPART_AVANCE_MAX_MIN`; arriving late stays at 5), and a day-hours lunch more than
   **10 min shorter or longer** than `reprise − midi` is red (`REPAS_ECART_MAX_MIN`,
   « repas de 1 h 49 au lieu de 2 h 00 (11 min de moins) »). The lunch = the gap before the
@@ -110,6 +110,11 @@ Two populations:
   `lib/rapport-pointage.ts` bumps `VERSION_RAPPORT` + a `VERSIONS_RAPPORT` note
   (`lib/automates/rapports-pointage/rapports-pointage.ts`) in the same commit — the 10-05
   rules first shipped without it and the « Retours » tab still read v2.
+- **Since 2026-12-08 (version 4)**: one rule, **« plus de 5 minutes »**, arrival AND departure
+  (`DEPART_AVANCE_MAX_MIN = 5`), for everyone — Vincent, settling the bonnetiers' bilan. Mickael's
+  8 min early departure after a short lunch (the 10-05 case) is red again, by decision. 5 min still
+  clears the 1-4 min queue at the tablet (68 of 651 bonnetier days in a year); 10 → 5 adds 6 days.
+  The bilan (`lib/bilan-bonnetiers-trm.ts`) imports these constants, never copies them.
 
 « Vincent: we'll improve as we go » — expect these to move. Known gap: a bonnetier on shift
 missing from the planning is judged on day hours (the report then shows odd alerts).

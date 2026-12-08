@@ -64,7 +64,7 @@
   garde-fou (`PAUSE_ABERRANTE_MIN`, jamais atteint au bouton). Lecture du 2026-12-08 (semestre) :
   Daunovan 20,3 min et 36 % des jours au-delà, les autres 18,8 à 19,7.
 - **Jours à l'heure** : arrivée
-  ≤ planning + 5 min et départ ≥ fin − 10 min, seulement les jours au planning ; ⚠️ un jour à plus
+  ≤ planning + 5 min et départ ≥ fin − 5 min (constantes importées du rapport du matin, « plus de 5 minutes » des deux côtés depuis le 2026-12-08), seulement les jours au planning ; ⚠️ un jour à plus
   de **60 min** du planning n'est pas jugé (« hors planning ») : sur la prod ce sont des échanges
   d'équipe que le planning n'a jamais reçus (70 à 111 min de « retard » moyen sinon). Les jours
   viennent d'**`analyserJours()`**, le lecteur du rapport de pointage du matin : jamais une copie.

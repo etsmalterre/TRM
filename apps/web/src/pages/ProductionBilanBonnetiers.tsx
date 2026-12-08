@@ -485,7 +485,7 @@ function Repartition({ data, indicateur, noms, onVoir }: {
 /** The time clock side by side: one row per bonnetier, the counts behind the two rates. */
 function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<number, string>; onVoir: (id: number) => void }) {
   return (
-    <Widget titre="Pointeuse" detail="Les mêmes règles que le rapport de pointage du matin. Pause : moyenne par jour, et solde = l’écart de chaque pause à 20 min, cumulé (+ = plus de pause que prévu), pauses pointées au bouton seulement. Retards de plus de 5 min, départs plus de 10 min avant le planning.">
+    <Widget titre="Pointeuse" detail="Les mêmes règles que le rapport de pointage du matin. Pause : moyenne par jour, et solde = l’écart de chaque pause à 20 min, cumulé (+ = plus de pause que prévu), pauses pointées au bouton seulement. Retards de plus de 5 min, départs plus de 5 min avant la fin prévue.">
       <table className="w-full text-xs">
         <thead>
           <tr className="text-muted-foreground">
@@ -494,7 +494,7 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
             <th className="pb-2 text-right font-medium" title="Chaque pause comparée à 20 min, cumulé : une pause plus courte compense une plus longue. + = plus de pause que prévu">Solde</th>
             <th className="pb-2 text-right font-medium" title="Jours sans aucune pause pointée au bouton">Sans pause</th>
             <th className="pb-2 text-right font-medium">Retards</th>
-            <th className="pb-2 text-right font-medium" title="Départs plus de 10 min avant la fin prévue">Partis tôt</th>
+            <th className="pb-2 text-right font-medium" title="Départs plus de 5 min avant la fin prévue">Partis tôt</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border/60">
@@ -590,7 +590,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
             ['Solde des pauses (écart à 20 min, cumulé)', solde(b.pauses.soldeMin)],
             ['Jours sans pause pointée', fmtNum(b.pauses.sansPause)],
             ['Retards (plus de 5 min)', b.ponctualite.retards ? `${b.ponctualite.retards} · ${Math.round(b.ponctualite.retardMin / b.ponctualite.retards)} min en moyenne` : '0'],
-            ['Départs anticipés (plus de 10 min)', fmtNum(b.ponctualite.departsAnticipes)],
+            ['Départs anticipés (plus de 5 min)', fmtNum(b.ponctualite.departsAnticipes)],
             ['Arrivées en avance (plus de 10 min)', fmtNum(b.ponctualite.avances)],
             ['Jours hors planning (non jugés)', fmtNum(b.ponctualite.horsPlanning)],
             ['Pièces laissées à l’équipe suivante', fmtNum(b.piecesLaissees.pieces, b.piecesLaissees.pieces % 1 ? 1 : 0)],
