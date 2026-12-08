@@ -83,3 +83,6 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 2. `/trm_deploy`.
 3. Rien à accorder si Vincent est admin ; sinon accorder `view_bilan_bonnetiers` à lui seul.
 4. Vérifier sur la prod que la liste des suivis = Anaïs, Angélique, Daunovan, Marie.
+5. Landé avec : la branche `feat/axe-pourcent` d'**admin-malterre** (worktree `admin-malterre-axe-pourcent`) porte le
+   « % » sur l'axe des courbes, déjà recopié dans le miroir `graphiques.tsx` ; la lander aussi, sinon le
+   prochain re-copie du miroir le perd.
