@@ -30,7 +30,7 @@ import {
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
-  BarresClassees, Camembert, CarteGraphique, Courbes, GRIS, HAUTEUR_MIN, HauteurGraphiques, PALETTE, PALETTE_CATEGORIES, Widget,
+  BarresClassees, CarteGraphique, Courbes, GRIS, HAUTEUR_MIN, HauteurGraphiques, PALETTE, PALETTE_CATEGORIES, Widget,
   type Axe, type Serie,
 } from '@/components/bilan-bonnetiers/graphiques'
 import { ReglagesDialog } from '@/components/bilan-bonnetiers/ReglagesDialog'
@@ -283,6 +283,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
   const teintes = couleurs(data.bonnetiers)
   const objectif = data.objectifs[indicateur]
   const part = estPart(indicateur)
+  const tache = part
   const equipe = moyenne(data.bonnetiers.map((b) => b.indicateurs[indicateur]))
   const rang = [...data.bonnetiers].sort((a, b) => (b.indicateurs[indicateur] ?? -1) - (a.indicateurs[indicateur] ?? -1))
 
@@ -331,10 +332,14 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         <LegendeJauge part={part} objectif={objectif !== null} />
       </Widget>
 
-      <Repartition data={data} indicateur={indicateur} noms={noms} teintes={teintes} onVoir={onVoir} />
+      {/* A task tab has no third chart of its own: a count of who did what
+          follows presence, not effort, and its « 27 % » of the total would
+          read against the ranking's « 107 % » of his share (Vincent
+          2026-12-08). The time clock takes its place. */}
+      {tache ? <Pointeuse data={data} noms={noms} onVoir={onVoir} /> : <Repartition data={data} indicateur={indicateur} noms={noms} onVoir={onVoir} />}
 
       <CarteGraphique
-        titre={`${LIBELLES[indicateur]} mois par mois`} detail="Cliquer sur un mois pour en faire la période." series={series} axe={axe} unite="%" largeur="deux-tiers"
+        titre={`${LIBELLES[indicateur]} mois par mois`} detail="Cliquer sur un mois pour en faire la période." series={series} axe={axe} unite="%" largeur={tache ? 'toute' : 'deux-tiers'}
       >
         <Courbes
           titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
@@ -342,37 +347,17 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         />
       </CarteGraphique>
 
-      <Pointeuse data={data} noms={noms} onVoir={onVoir} />
+      {!tache && <Pointeuse data={data} noms={noms} onVoir={onVoir} />}
     </div>
   )
 }
 
-/** The third beside the ranking: who did the work (a task: its count by
- *  bonnetier, the others' share in grey), or the raw figure behind a rate. */
-function Repartition({ data, indicateur, noms, teintes, onVoir }: {
-  data: ReponseBilan; indicateur: Indicateur; noms: Map<number, string>; teintes: Map<number, string>; onVoir: (id: number) => void
+/** The third beside a rate's ranking: the raw figure behind it (minutes,
+ *  late days, pieces left). */
+function Repartition({ data, indicateur, noms, onVoir }: {
+  data: ReponseBilan; indicateur: Indicateur; noms: Map<number, string>; onVoir: (id: number) => void
 }) {
   const ouvrir = (cle: string) => { const id = Number(cle); if (id > 0) onVoir(id) }
-  if (indicateur === 'travail' || (TACHES as readonly string[]).includes(indicateur)) {
-    const t = indicateur === 'travail' ? null : (indicateur as (typeof TACHES)[number])
-    const valeur = (b: BilanBonnetier) => (t ? b.taches[t].fait : TACHES.reduce((s, x) => s + b.taches[x].fait, 0))
-    const autres = t ? data.horsBilan[t] : TACHES.reduce((s, x) => s + data.horsBilan[x], 0)
-    const unite = t ? LIBELLES_TACHE[t].toLowerCase() : 'tâches'
-    return (
-      <Widget
-        titre={t ? `Qui a fait les ${LIBELLES_TACHE[t].toLowerCase()}` : 'Qui a fait les tâches'}
-        detail={`${t ? 'Toutes celles de la période' : 'Fins de pièce, nettoyages, défauts notés et visites de la période'}. En gris, ce qu’ont fait les régleurs et les personnes non suivies : elles ne comptent dans la part de personne.`}
-      >
-        <Camembert
-          unite={unite} astuce="Cliquer pour voir son bilan" onPart={ouvrir}
-          parts={[
-            ...data.bonnetiers.map((b) => ({ cle: String(b.id), nom: noms.get(b.id)!, valeur: valeur(b), couleur: teintes.get(b.id)! })),
-            ...(autres ? [{ cle: 'autres', nom: 'Régleurs, non suivis', valeur: autres, couleur: GRIS, fige: true }] : []),
-          ]}
-        />
-      </Widget>
-    )
-  }
   const [titre, unite, valeur, detail]: [string, string, (b: BilanBonnetier) => number, string] =
     indicateur === 'pauses'
       ? ['Pause moyenne par jour', 'min', (b) => (b.pauses.jours ? Math.round(b.pauses.totalMin / b.pauses.jours) : 0), 'Ses pauses de la période divisées par ses jours pointés. La cible est de 20 min.']
@@ -478,27 +463,6 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
         <LegendeJauge part objectif={INDICATEURS.some((i) => data.objectifs[i] !== null)} equipe />
       </Widget>
 
-      <Widget titre="Ses tâches" detail="Ce qu’il a fait sur la période. Entre parenthèses, sa part : 100 % = ce qui lui revenait au prorata des bonnetiers pointés.">
-        <Camembert
-          unite="tâches"
-          parts={TACHES.map((t, k) => ({
-            cle: t, nom: LIBELLES_TACHE[t], valeur: b.taches[t].fait, couleur: PALETTE[k],
-            detail: `sa part : ${fmtPct(b.taches[t].part)}`,
-          }))}
-          onPart={(t) => onIndicateur(t as Indicateur)} astuce="Cliquer pour suivre cette tâche mois par mois"
-        />
-      </Widget>
-
-      <CarteGraphique
-        titre={`${LIBELLES[indicateur]} mois par mois`} detail={`${AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
-        series={series} axe={axe} unite="%" largeur="deux-tiers"
-      >
-        <Courbes
-          titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
-          onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
-        />
-      </CarteGraphique>
-
       <Widget titre="En chiffres" detail="Les comptes derrière les pourcentages, sur la période.">
         <dl className="divide-y divide-border/60 text-sm">
           {([
@@ -519,6 +483,16 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
           ))}
         </dl>
       </Widget>
+
+      <CarteGraphique
+        titre={`${LIBELLES[indicateur]} mois par mois`} detail={`${AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
+        series={series} axe={axe} unite="%" largeur="toute"
+      >
+        <Courbes
+          titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
+          onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
+        />
+      </CarteGraphique>
     </div>
   )
 }

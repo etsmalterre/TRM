@@ -66,11 +66,14 @@ préréglages ou deux dates), « Objectifs », « Imprimer ». Ligne de section 
 que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `au`, `ind`).
 
 - **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
-  comptes et, pour « Travail », la part par tâche) · camembert « qui a fait » (les régleurs et non
-  suivis en gris, figés) ou barres brutes pour les taux · courbes mois par mois (clic sur un mois =
-  la période) · table Pointeuse. Un clic sur un bonnetier ouvre sa vue.
+  comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
+  sur un mois = la période) · table Pointeuse. Sur Pauses / À l'heure / Sans pièce, une carte de
+  barres brutes (minutes, retards, pièces) s'ajoute. Un clic sur un bonnetier ouvre sa vue.
+  ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le
+  2026-12-08) : un compte brut suit la présence, pas l'effort, et son « 27 % du total » se lisait
+  contre le « 107 % de sa part » du classement. Ne pas le remettre.
 - **Un bonnetier** : ses 8 indicateurs (jauge + objectif + rond gris = moyenne des bonnetiers) ·
-  ses tâches · la courbe de l'indicateur avec la moyenne et l'objectif · « En chiffres ».
+  « En chiffres » · la courbe de l'indicateur avec la moyenne et l'objectif. Pas de camembert.
 - **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.
 - **PDF** : `GET /pdf?du&au[&b=id]`, une page par bonnetier (tous si `b` absent), `companyTrm`.
 
