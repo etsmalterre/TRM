@@ -114,6 +114,11 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   cases. Clic sur une case = sa courbe à droite (dans la couleur de la tâche) ; le détail est en info-bulle.
   Sous le nom, les jours pointés seulement (plus les heures de présence). Le PDF suit (sections, colonne « Règle », sans
   « Équipe » ni « En chiffres »). La comparaison entre bonnetiers reste la vue « Tous ».
+- **Mois courts grisés** (Vincent 2026-12-08, août = 6 jours travaillés contre 17-22) : un mois où
+  l'atelier a tourné moins de `JOURS_MOIS_COURT` = 10 jours (jours où un bonnetier suivi a pointé,
+  `MoisBilan.joursAtelier` / `court`) garde ses chiffres mais porte une **bande grise** sur les courbes et
+  « Mois court : N jours travaillés, à lire avec prudence » dans l'info-bulle (`Axe.notes`, miroir admin).
+  Règle par seuil, jamais « août » en dur : le mois en cours et une longue fermeture se grisent seuls.
 - **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.
 - **PDF** : `GET /pdf?du&au[&b=id]`, une page par bonnetier (tous si `b` absent), `companyTrm`.
 

@@ -84,6 +84,10 @@ export interface Axe {
   longs: string[]
   /** The last bucket is still running. */
   enCours: boolean
+  /** A note per bucket, or null: a noted bucket is shaded grey on the line
+   *  chart and its note joins the tooltip (« mois court : 6 jours travaillés »).
+   *  For a bucket whose figures stand but read with care. */
+  notes?: (string | null)[]
 }
 
 // right: room for half of the last bucket's label, centred under the last point.
@@ -359,6 +363,7 @@ function Bulle({ series, axe, i, gauche, largeur, total, unite, astuce, vise }: 
       <p className="text-[11px] font-medium text-foreground first-letter:uppercase">
         {axe.longs[i]}{axe.enCours && i === axe.longs.length - 1 && <span className="font-normal text-muted-foreground"> · en cours</span>}
       </p>
+      {axe.notes?.[i] && <p className="text-[10px] text-muted-foreground">{axe.notes[i]}</p>}
       {lignes.length === 0 && <p className="mt-1 text-[11px] text-muted-foreground">Pas de mesure</p>}
       {/* Top of the stack first, as it is drawn. */}
       {(total ? [...lignes].reverse() : lignes).map((s) => (
@@ -426,6 +431,13 @@ export function Courbes({ titre, series, axe, unite, onSeau, astuce, ajuste }: {
     >
       {w > 0 && n > 0 && (
         <svg width={w} height={HAUTEUR} role="img" aria-label={description(titre, series, axe)}>
+          {/* A noted bucket: a grey band half a step each side of its point. */}
+          {axe.notes?.map((note, k) => {
+            if (!note) return null
+            const pas = n <= 1 ? plotW : plotW / (n - 1)
+            const g = Math.max(PAD.left, x(k) - pas / 2), d = Math.min(PAD.left + plotW, x(k) + pas / 2)
+            return <rect key={k} x={g} y={PAD.top} width={Math.max(0, d - g)} height={plotH} fill="#E4E4E7" opacity={0.55} />
+          })}
           <Grille ticks={echelle.ticks} y={y} largeur={w} unite={unite} />
           <AxeX axe={axe} x={x} largeur={w} />
           {i !== null && <line x1={x(i)} x2={x(i)} y1={PAD.top} y2={PAD.top + plotH} stroke="#A1A1AA" strokeWidth={1} />}

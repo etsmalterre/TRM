@@ -96,6 +96,9 @@ export interface MoisBilan {
   mois: string; du: string; au: string
   bonnetiers: { id: number; indicateurs: Indicateurs; pauseMin: number | null }[]
   journee: { id: number; ponctualite: number | null }[]
+  /** Days the workshop ran; `court` = too few to judge (greyed on the charts). */
+  joursAtelier: number
+  court: boolean
 }
 
 export interface ReponseBilan {

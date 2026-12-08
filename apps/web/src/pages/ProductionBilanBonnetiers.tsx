@@ -292,6 +292,8 @@ function axeMois(data: ReponseBilan, aujourdhui = aujourdhuiParis()): Axe {
     courts: data.mois.map((m) => moisCourt(m.mois)),
     longs: data.mois.map((m) => moisLong(m.mois)),
     enCours: !!dernier && dernier.mois === aujourdhui.slice(0, 7),
+    // A short month keeps its figures but is greyed: 6 days say little (August).
+    notes: data.mois.map((m) => (m.court ? `Mois court : ${m.joursAtelier} jour${m.joursAtelier > 1 ? 's' : ''} travaillé${m.joursAtelier > 1 ? 's' : ''}, à lire avec prudence` : null)),
   }
 }
 
