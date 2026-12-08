@@ -106,7 +106,7 @@ warnings that would bite in the first hour) with a pointer to the dossier.
 | `claude_doc/fournitures.md` | Menu Fournitures (aiguilles, platines… : références, stock en registre, fournisseurs) + onglet Aiguilles de la maintenance, reprise du sheet de Nicolas |
 | `claude_doc/agents-ia.md` | Agents IA (Agents + Automates) : écrans d'ETM sur les montages TRM de l'API, `app: 'trm'`, droits |
 | `claude_doc/atelier-planning.md` | Atelier › Planning : comment l'atelier fait son planning (binômes, cycle de 4 semaines) + Tricobot « Faire le planning » (LIVA #1296) |
-| `claude_doc/bilan-bonnetiers.md` | Production › Bilan bonnetiers : part prise par bonnetier, pauses, ponctualité, pièces laissées, objectifs datés, PDF d'entretien |
+| `claude_doc/bilan-bonnetiers.md` | Production › Bilan bonnetiers : part prise par bonnetier, pauses, ponctualité, objectifs datés, PDF d'entretien |
 
 ## Atelier — la PWA mobile de l'atelier (`apps/atelier`)
 

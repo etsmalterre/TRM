@@ -69,7 +69,7 @@ export function ReglagesDialog({ open, onClose }: { open: boolean; onClose: () =
           <div className="mt-4 space-y-5">
             <div>
               <p className="text-xs text-muted-foreground mb-2">
-                En pourcentage, laissé vide sans objectif. Les tâches n’en ont pas : leur objectif est que chacun fasse sa part, 100 %. Les jours à l’heure non plus : la règle, c’est tous les jours. Les pièces laissées sont une estimation, lue face aux autres. Un objectif vaut à partir d’aujourd’hui : un bilan passé garde les siens.
+                En pourcentage, laissé vide sans objectif. Les tâches n’en ont pas : leur objectif est que chacun fasse sa part, 100 %. Les jours à l’heure non plus : la règle, c’est tous les jours. Un objectif vaut à partir d’aujourd’hui : un bilan passé garde les siens.
               </p>
               <div className="grid grid-cols-[1fr_6rem] items-center gap-x-3 gap-y-1.5">
                 {AVEC_OBJECTIF.map((i) => (

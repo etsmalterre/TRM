@@ -75,19 +75,12 @@
   de bilan individuel ni de PDF pour eux (ligne non cliquable), pas de pauses (ils ont le repas, contrôlé
   par le rapport du matin). ⚠️ Mickaël sort à 40 % sur 12 mois (9 h 06-9 h 09, 17 h 48-17 h 53) : vérifier
   son horaire réel avant d'en parler — un arrangement se corrige dans `HORAIRES_FIXES`, pas ici.
-- **Postes à 5 pièces laissées ou plus** (`pieces_laissees`, Vincent 2026-12-08, remplace « Départs sans
-  pièce laissée » puis une moyenne de pièces par poste, jugée peu parlante) : à **chaque** poste, les pièces
-  finies pendant le poste, **hors ses 30 dernières minutes** (`MARGE_FIN_POSTE_MS`), pas encore visitées
-  quand il pointe sa sortie. Un poste en laisse ~3 en temps normal (médiane S2 2026, sur ~14 finies) ; ce
-  qui agace l'équipe suivante, c'est le poste chargé : l'indicateur est la **part de ses postes à 5 pièces
-  ou plus** (`SEUIL_POSTE_CHARGE`), plus bas = mieux (`plusBasMieux`), **sans objectif**, groupe
-  **Production**. ⚠️ Deux qui partent ensemble ont le même poste, il compte pour les deux : c'est une vue
-  d'équipe, **hors de la vue d'un bonnetier et du PDF** (`horsBilanIndividuel` ; ouvrir un bonnetier depuis
-  cet onglet l'ouvre sur Travail). Sert à répondre aux plaintes « ils nous laissent trop de pièces ». **Présenté comme une tendance « à prendre avec des
-  pincettes »** (aide + en-tête) et **lu avec les Visites** : sous chaque ligne, sa part des visites (S2
-  2026 : Anaïs 150 % / 13 %, Daunovan 108 % / 17 %, Angélique 80 % / 22 %, Marie 60 % / 24 % — qui visite
-  plus laisse moins). Limite connue, non corrigée (choix de Vincent) : celui qui part avant son binôme
-  peut se voir compter une pièce que l'autre a visitée ensuite.
+- **Pas d'indicateur « pièces laissées »** (retiré par Vincent le 2026-12-08 après trois versions : départs
+  sans pièce laissée, pièces par poste, part des postes à 5 pièces ou plus). Il recoupait la pointeuse et
+  les pièces (binôme qui part ensemble, départs décalés : flou) et classait les bonnetiers exactement comme
+  l'onglet **Visites**, qui est un fait saisi par le bonnetier : on garde la cause, pas l'effet. S'il faut
+  un jour répondre à une plainte précise, ce serait une **liste des postes chargés** (date, équipe, pièces),
+  pas un pourcentage. La table `piece_production` n'est plus lue par le bilan.
 - **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime), ⚠️ **seulement pour les
   pauses** (`AVEC_OBJECTIF` ; Vincent 2026-12-08). **Pas d'objectif
   sur les jours à l'heure** (retiré le même jour) : être à l'heure est la règle, tous les jours ; le
@@ -104,9 +97,9 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 
 - **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
   comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
-  sur un mois = la période) · table Pointeuse. Sur À l'heure / Pièces laissées, une carte de
-  barres brutes (retards, postes à 5 pièces ou plus) s'ajoute ; sur Pauses, la carte « Ses pauses, jour par jour ».
-  Le sélecteur est en deux groupes, **Production** (Travail + tâches + Pièces laissées) et **Pointeuse** (Pauses, À l'heure). Un clic sur un bonnetier ouvre sa vue.
+  sur un mois = la période) · table Pointeuse. Sur À l'heure, une carte de
+  barres brutes (retards) s'ajoute ; sur Pauses, la carte « Ses pauses, jour par jour ».
+  Le sélecteur est en deux groupes, **Production** (Travail + tâches) et **Pointeuse** (Pauses, À l'heure). Un clic sur un bonnetier ouvre sa vue.
   ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le
   2026-12-08) : un compte brut suit la présence, pas l'effort, et son « 27 % du total » se lisait
   contre le « 107 % de sa part » du classement. Ne pas le remettre.
