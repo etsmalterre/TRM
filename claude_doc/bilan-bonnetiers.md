@@ -97,7 +97,8 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 
 - **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
   comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
-  sur un mois = la période) · table Pointeuse. Sur À l'heure, une carte de
+  sur un mois = la période) · table Pointeuse **sur les onglets Pointeuse seulement** (retirée des onglets
+  Production le 2026-12-08, Vincent : le classement y prend toute la largeur). Sur À l'heure, une carte de
   barres brutes (retards) s'ajoute ; sur Pauses, la carte « Ses pauses, jour par jour ».
   Le sélecteur est en deux groupes, **Production** (Travail + tâches) et **Pointeuse** (Pauses, À l'heure). Un clic sur un bonnetier ouvre sa vue.
   ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le

@@ -393,7 +393,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
   return (
     <div className="grid gap-4 xl:grid-cols-6">
       <Widget
-        titre={pause ? 'Pause moyenne : chaque bonnetier' : indicateur === 'ponctualite' ? 'Jours à l’heure : bonnetiers, régleurs et visitage' : `${LIBELLES[indicateur]} : chaque bonnetier`} largeur="deux-tiers"
+        titre={pause ? 'Pause moyenne : chaque bonnetier' : indicateur === 'ponctualite' ? 'Jours à l’heure : bonnetiers, régleurs et visitage' : `${LIBELLES[indicateur]} : chaque bonnetier`} largeur={tache ? 'toute' : 'deux-tiers'}
         detail={pause ? `Sa pause moyenne par jour, à la minute près, de la plus courte à la plus longue. ${AIDES.pauses}` : AIDES[indicateur]}
         resume={pause
           ? (equipeMin !== null ? `Moyenne ${fmtMin(equipeMin)}${objectif !== null ? ` · objectif ${fmtPct(objectif)} des jours à 20 min ou moins` : ''}` : undefined)
@@ -447,13 +447,13 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         ) : <LegendeJauge part={part} objectif={objectif !== null} aide={avecObjectif(indicateur)} />}
       </Widget>
 
-      {/* A task tab has no third chart of its own: a count of who did what
-          follows presence, not effort, and its « 27 % » of the total would
-          read against the ranking's « 107 % » of his share (Vincent
-          2026-12-08). The time clock takes its place. */}
-      {tache ? <Pointeuse data={data} noms={noms} onVoir={onVoir} />
-        : pause ? <RepartitionPauses rang={rang} noms={noms} onVoir={onVoir} />
-        : <Repartition data={data} noms={noms} onVoir={onVoir} />}
+      {/* A task tab has no third card: a count of who did what follows
+          presence, not effort, and its « 27 % » of the total would read
+          against the ranking's « 107 % » of his share; the time clock table
+          belongs to the Pointeuse tabs (both Vincent 2026-12-08). The ranking
+          takes the whole width. */}
+      {!tache && (pause ? <RepartitionPauses rang={rang} noms={noms} onVoir={onVoir} />
+        : <Repartition data={data} noms={noms} onVoir={onVoir} />)}
 
       <CarteGraphique
         titre={pause ? 'Pause moyenne mois par mois' : `${LIBELLES[indicateur]} mois par mois`}
