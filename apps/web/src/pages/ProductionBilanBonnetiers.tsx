@@ -26,7 +26,7 @@ import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   AIDES, AVEC_OBJECTIF, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
-  aujourdhuiParis, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, moisLong, moyenne, nomsCourts, useBilan,
+  aujourdhuiParis, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
@@ -485,13 +485,13 @@ function Repartition({ data, indicateur, noms, onVoir }: {
 /** The time clock side by side: one row per bonnetier, the counts behind the two rates. */
 function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<number, string>; onVoir: (id: number) => void }) {
   return (
-    <Widget titre="Pointeuse" detail="Les mêmes règles que le rapport de pointage du matin. Pause : moyenne par jour, et ce qui dépasse 20 min, cumulé, pauses pointées au bouton seulement. Retards de plus de 5 min, départs plus de 10 min avant le planning.">
+    <Widget titre="Pointeuse" detail="Les mêmes règles que le rapport de pointage du matin. Pause : moyenne par jour, et solde = l’écart de chaque pause à 20 min, cumulé (+ = plus de pause que prévu), pauses pointées au bouton seulement. Retards de plus de 5 min, départs plus de 10 min avant le planning.">
       <table className="w-full text-xs">
         <thead>
           <tr className="text-muted-foreground">
             <th className="pb-2 text-left font-medium">Bonnetier</th>
             <th className="pb-2 text-right font-medium">Pause / jour</th>
-            <th className="pb-2 text-right font-medium" title="Le temps de pause au-delà de 20 min, jour par jour, cumulé">Au-delà</th>
+            <th className="pb-2 text-right font-medium" title="Chaque pause comparée à 20 min, cumulé : une pause plus courte compense une plus longue. + = plus de pause que prévu">Solde</th>
             <th className="pb-2 text-right font-medium" title="Jours sans aucune pause pointée au bouton">Sans pause</th>
             <th className="pb-2 text-right font-medium">Retards</th>
             <th className="pb-2 text-right font-medium" title="Départs plus de 10 min avant la fin prévue">Partis tôt</th>
@@ -502,7 +502,7 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
             <tr key={b.id} onClick={() => onVoir(b.id)} className="cursor-pointer transition-colors hover:bg-muted/60" title="Cliquer pour voir son bilan">
               <td className="py-1.5 text-sm font-medium">{noms.get(b.id)}</td>
               <td className="py-1.5 text-right tabular-nums">{fmtMin(b.pauses.moyenneMin)}</td>
-              <td className="py-1.5 text-right tabular-nums">{heures(b.pauses.depassementMin)}</td>
+              <td className="py-1.5 text-right tabular-nums">{solde(b.pauses.soldeMin)}</td>
               <td className="py-1.5 text-right tabular-nums">{b.pauses.sansPause}</td>
               <td className="py-1.5 text-right tabular-nums">{b.ponctualite.retards}</td>
               <td className="py-1.5 text-right tabular-nums">{b.ponctualite.departsAnticipes}</td>
@@ -587,7 +587,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
             ...TACHES.map((t) => [LIBELLES_TACHE[t], fmtNum(b.taches[t].fait)] as const),
             ['Pause moyenne', fmtMin(b.pauses.moyenneMin)],
             ['Jours au-delà de 20 min', `${b.pauses.auDela} sur ${b.pauses.jours}`],
-            ['Pause au-delà de 20 min, cumulée', heures(b.pauses.depassementMin)],
+            ['Solde des pauses (écart à 20 min, cumulé)', solde(b.pauses.soldeMin)],
             ['Jours sans pause pointée', fmtNum(b.pauses.sansPause)],
             ['Retards (plus de 5 min)', b.ponctualite.retards ? `${b.ponctualite.retards} · ${Math.round(b.ponctualite.retardMin / b.ponctualite.retards)} min en moyenne` : '0'],
             ['Départs anticipés (plus de 10 min)', fmtNum(b.ponctualite.departsAnticipes)],

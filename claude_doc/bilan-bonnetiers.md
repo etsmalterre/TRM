@@ -51,6 +51,9 @@
   l'indicateur (celui de l'objectif) = **jours à 20 min ou moins**, et l'onglet Pauses classe la **pause
   moyenne au dixième** (jauge 15-25 min, trait à 20), courbe en minutes (`MoisBilan.bonnetiers[].pauseMin`,
   ligne à 20), et la carte « Ses pauses, jour par jour » répartit ses jours en < 18 / 18-20 / 21-22 / > 22.
+  Colonne **« Solde »** (table Pointeuse, « En chiffres ») = Σ (pause − 20), **signé** (+ = plus de pause
+  que prévu) : une pause courte compense une longue (Vincent 2026-12-08 ; l'ancien « Au-delà » ne faisait
+  qu'additionner les dépassements).
   ⚠️ **Seul le bouton Pause compte** (`LigneRapport.pauseBoutonMin`) : l'écart entre deux lignes, que le
   rapport du matin compte comme pause pour un salarié en équipe, est une **sortie** (arrangement : 2 h 15
   le 12/11 pour Daunovan) ou une erreur que Laetitia corrige — jamais une pause ici, et un jour à sortie

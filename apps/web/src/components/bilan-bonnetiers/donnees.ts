@@ -78,7 +78,7 @@ export interface BilanBonnetier {
   taches: Record<Tache, PartTache>
   travail: { faitMin: number; duMin: number; part: number | null }
   /** Pause button only; `tranches` = under 18, 18-20, 21-22, over 22 min. */
-  pauses: { jours: number; auDela: number; moyenneMin: number | null; depassementMin: number; sansPause: number; tranches: [number, number, number, number] }
+  pauses: { jours: number; auDela: number; moyenneMin: number | null; soldeMin: number; sansPause: number; tranches: [number, number, number, number] }
   ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
   piecesLaissees: { departs: number; sansPiece: number; pieces: number }
   indicateurs: Indicateurs
@@ -201,6 +201,9 @@ export function moyenne(valeurs: readonly (number | null)[]): number | null {
 
 /** A pause in minutes, to one decimal: 20,3 min. */
 export const fmtMin = (v: number | null) => (v === null ? '—' : `${String(v).replace('.', ',')} min`)
+
+/** A signed balance of minutes: +0 h 56, −4 h 48, 0 h 00. */
+export const solde = (min: number) => `${min > 0 ? '+' : min < 0 ? '−' : ''}${heures(Math.abs(min))}`
 
 export const heures = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`
 
