@@ -20,7 +20,14 @@ Lu sur `planning_bonnetier` de juin 2025 à octobre 2026, plus ce que Vincent a 
 - **Les nuits viennent par blocs** de 4 à 6 semaines (sept.–oct. 2025, févr., avr.–mai, juin
   2026) puis disparaissent : **décision humaine** (charge), comme le passage 7 h / 8 h.
 - **Desiderata** : ~100 lignes depuis 2024, presque toutes des rendez-vous (médecin…) en texte libre
-  avec l'heure ; rarement une demande d'équipe.
+  avec l'heure ; rarement une demande d'équipe. **Depuis le 2026-12-08 (Vincent) un desiderata porte
+  son absence, du jour + heure au jour + heure, obligatoires** (colonnes PG `desiderata.debut` / `fin`,
+  migration `0105_desiderata_periode` ; `date` = le premier jour, pour les lecteurs qui ne connaissent que
+  lui). Les anciens restent jour + texte (`debut` NULL). Lu par Tricobot (« absent du … au … » devant le
+  texte, un desiderata compte pour chaque semaine qu'il touche) et par le Bilan bonnetiers (jour couvert
+  non jugé à l'heure). « En cours » = jusqu'à son dernier jour. ⚠️ Écrit en natif (`mpsPg`) avec
+  `${x}::text::timestamp` : `${x}::timestamp` avec une chaîne décale d'une heure (postgres.js la sérialise
+  comme une date).
 - Le planning se fait le mercredi pour la semaine d'après la suivante (Vincent).
 
 ## Tricobot « Faire le planning » (LIVA #1296)

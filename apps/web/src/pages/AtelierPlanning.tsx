@@ -60,6 +60,21 @@ interface Desiderata {
   IDbonnetier: number
   justifie: number
   declare: number
+  /** The absence, 'YYYY-MM-DDTHH:MM'; null on a desiderata written before 2026-12-08. */
+  debut: string | null
+  fin: string | null
+}
+
+/** Its last day: the end of its absence, else its day. */
+const dernierJour = (d: Desiderata) => (d.fin ? d.fin.slice(0, 10) : d.date)
+
+/** « 17/11 · 07:30 → 10:00 », or « 30/11 07:30 → 04/12 18:00 »; an old one: its day. */
+function periodeTexte(d: Desiderata): string {
+  if (!d.debut || !d.fin) return fmtFr(d.date)
+  const j = (x: string) => fmtFr(x.slice(0, 10))
+  return d.debut.slice(0, 10) === d.fin.slice(0, 10)
+    ? `${j(d.debut)} · ${d.debut.slice(11)} → ${d.fin.slice(11)}`
+    : `${j(d.debut)} ${d.debut.slice(11)} → ${j(d.fin)} ${d.fin.slice(11)}`
 }
 
 // ── Équipes (shift color language mirrors the legacy PDF legend) ──
@@ -261,7 +276,8 @@ export function AtelierPlanning() {
     queryFn: () => apiFetch('/planning-atelier/desiderata?statut=encours'),
     enabled: fairePlanningOpen,
   })
-  const nbDesiderataSemaine = (desiderataEnCours ?? []).filter((d) => d.date >= from && d.date <= to).length
+  // A desiderata over several days counts for every week it touches.
+  const nbDesiderataSemaine = (desiderataEnCours ?? []).filter((d) => d.date <= to && dernierJour(d) >= from).length
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => apiFetch(`/planning-atelier/entries/${id}`, { method: 'DELETE' }),
@@ -1105,7 +1121,11 @@ function DesiderataDialog({
 }) {
   const queryClient = useQueryClient()
   const [statut, setStatut] = useState<'encours' | 'termine'>('encours')
-  const [formDate, setFormDate] = useState('')
+  // The absence, from a date and hour to a date and hour (Vincent 2026-12-08).
+  const [formDebutJour, setFormDebutJour] = useState('')
+  const [formDebutHeure, setFormDebutHeure] = useState('')
+  const [formFinJour, setFormFinJour] = useState('')
+  const [formFinHeure, setFormFinHeure] = useState('')
   const [formBonnetier, setFormBonnetier] = useState(0)
   const [formDescription, setFormDescription] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<Desiderata | null>(null)
@@ -1128,11 +1148,14 @@ function DesiderataDialog({
     mutationFn: () =>
       apiFetch('/planning-atelier/desiderata', {
         method: 'POST',
-        body: JSON.stringify({ date: formDate, IDbonnetier: formBonnetier, description: formDescription.trim() }),
+        body: JSON.stringify({ debut: formDebut, fin: formFin, IDbonnetier: formBonnetier, description: formDescription.trim() }),
       }),
     onSuccess: () => {
       invalidate()
-      setFormDate('')
+      setFormDebutJour('')
+      setFormDebutHeure('')
+      setFormFinJour('')
+      setFormFinHeure('')
       setFormBonnetier(0)
       setFormDescription('')
     },
@@ -1155,7 +1178,10 @@ function DesiderataDialog({
     },
   })
 
-  const canSubmit = formDate !== '' && formBonnetier !== 0 && formDescription.trim() !== ''
+  const formDebut = formDebutJour && formDebutHeure ? `${formDebutJour}T${formDebutHeure}` : ''
+  const formFin = formFinJour && formFinHeure ? `${formFinJour}T${formFinHeure}` : ''
+  const finAvantDebut = formDebut !== '' && formFin !== '' && formFin <= formDebut
+  const canSubmit = formDebut !== '' && formFin !== '' && !finAvantDebut && formBonnetier !== 0 && formDescription.trim() !== ''
 
   return (
     <>
@@ -1205,7 +1231,7 @@ function DesiderataDialog({
                 (rows ?? []).map((d) => (
                   <div key={d.IDdesiderata} className="group p-2.5 rounded-lg border bg-card shadow-sm">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium tabular-nums">{fmtFr(d.date)}</span>
+                      <span className="text-sm font-medium tabular-nums">{periodeTexte(d)}</span>
                       <Badge variant="secondary" className="text-xs">
                         {bonnetierName.get(d.IDbonnetier) ?? `#${d.IDbonnetier}`}
                       </Badge>
@@ -1248,20 +1274,31 @@ function DesiderataDialog({
             {/* Add form (InlineForm pattern §9) */}
             <div className="flex-shrink-0 rounded-lg border border-accent/25 bg-accent/[0.03] p-3 space-y-2">
               <p className="text-xs font-semibold text-accent uppercase tracking-wide">Nouveau desiderata</p>
-              <div className="flex gap-2">
+              <PopoverSelect
+                options={bonnetiers.map((b) => ({ id: b.IDbonnetier, primary: `${b.prenom} ${b.nom}` }))}
+                value={formBonnetier}
+                onChange={setFormBonnetier}
+                emptyLabel="Bonnetier"
+              />
+              {/* Absent from … to …: both ends required, the end after the start. */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Du</span>
                 <input
                   type="date"
-                  value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                  className={cn(inputClass, 'w-40 flex-shrink-0')}
+                  value={formDebutJour}
+                  onChange={(e) => {
+                    setFormDebutJour(e.target.value)
+                    // The end day follows the start until it is set apart.
+                    if (!formFinJour || formFinJour < e.target.value) setFormFinJour(e.target.value)
+                  }}
+                  className={cn(inputClass, 'w-[8.5rem] flex-shrink-0')}
                 />
-                <PopoverSelect
-                  options={bonnetiers.map((b) => ({ id: b.IDbonnetier, primary: `${b.prenom} ${b.nom}` }))}
-                  value={formBonnetier}
-                  onChange={setFormBonnetier}
-                  emptyLabel="Bonnetier"
-                />
+                <input type="time" value={formDebutHeure} onChange={(e) => setFormDebutHeure(e.target.value)} className={cn(inputClass, 'w-[5.5rem] flex-shrink-0')} />
+                <span className="text-xs text-muted-foreground">au</span>
+                <input type="date" value={formFinJour} min={formDebutJour || undefined} onChange={(e) => setFormFinJour(e.target.value)} className={cn(inputClass, 'w-[8.5rem] flex-shrink-0')} />
+                <input type="time" value={formFinHeure} onChange={(e) => setFormFinHeure(e.target.value)} className={cn(inputClass, 'w-[5.5rem] flex-shrink-0')} />
               </div>
+              {finAvantDebut && <p className="text-xs text-destructive">La fin doit venir après le début.</p>}
               <div className="flex gap-2">
                 <input
                   type="text"

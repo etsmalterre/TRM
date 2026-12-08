@@ -116,6 +116,13 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   cases. Clic sur une case = sa courbe à droite (dans la couleur de la tâche) ; le détail est en info-bulle.
   Sous le nom, les jours pointés seulement (plus les heures de présence). Le PDF suit (sections, colonne « Règle », sans
   « Équipe » ni « En chiffres »). La comparaison entre bonnetiers reste la vue « Tous ».
+- **Absence prévue = jour non jugé à l'heure** (Vincent 2026-12-08) : un jour dont le planning
+  chevauche l'absence d'un desiderata (`desiderata.debut` / `fin`, voir `atelier-planning.md`) n'est pas
+  jugé (`JourPointe.absencePrevue`, compté dans `ponctualite.absencesPrevues`). Les desiderata d'avant
+  n'ont pas d'heures : ils ne neutralisent rien. ⚠️ **Ne jamais compter les desiderata dans le bilan**
+  (avis donné le même jour : santé, enfants, vie de famille n'ont rien à faire dans un entretien).
+  ⚠️ Paramètres de date en natif : `${x}::text::timestamp`, jamais `${x}::timestamp` (décalage d'une
+  heure, postgres.js) ; `planning-prod-trm-charge.ts` a encore la forme fautive, non corrigé ici.
 - **Mois courts grisés** (Vincent 2026-12-08, août = 6 jours travaillés contre 17-22) : un mois où
   l'atelier a tourné moins de `JOURS_MOIS_COURT` = 10 jours (jours où un bonnetier suivi a pointé,
   `MoisBilan.joursAtelier` / `court`) garde ses chiffres mais porte une **bande grise** sur les courbes et
