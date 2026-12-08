@@ -15,7 +15,7 @@
 //
 // Figures: MPS API /api/bilan-bonnetiers-trm (ETM apps/api
 // lib/bilan-bonnetiers-trm.ts), behind `view_bilan_bonnetiers`.
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CalendarRange, Loader2, Lock, Printer, User, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -235,7 +235,6 @@ function LigneSection({ indicateur, onIndicateur, data, choisi, onRetour }: {
         </Fragment>
       ))}
       <span className="ml-auto text-xs text-muted-foreground">
-        {choisi && <>{choisi.jours} jours pointés · {heures(choisi.presenceMin)} de présence · </>}
         Du {dateFr(data.du)} au {dateFr(data.au)}
       </span>
     </div>
@@ -252,14 +251,16 @@ function couleurs(b: readonly BilanBonnetier[]): Map<number, string> {
 /** A result against 0-150 % (a share) or 0-100 % (a rate): the bar, a grey
  *  tick at 100 % for a share, the objective as a dark tick, the team's
  *  average as a small ring. */
-function Jauge({ valeur, objectif, equipe, part, couleur = PALETTE[0] }: {
+function Jauge({ valeur, objectif, equipe, part, couleur = PALETTE[0], hauteur = 'h-2.5' }: {
   valeur: number | null; objectif: number | null; equipe?: number | null; part: boolean; couleur?: string
+  /** The bar's height class: thicker for the headline figure, thinner for what it holds. */
+  hauteur?: string
 }) {
   const max = part ? 150 : 100
   const fmt = fmtPct
   const x = (v: number) => `${(Math.min(Math.max(v, 0), max) / max) * 100}%`
   return (
-    <div className="relative h-2.5 rounded-full bg-muted">
+    <div className={cn('relative rounded-full bg-muted', hauteur)}>
       {valeur !== null && <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: x(valeur), backgroundColor: couleur }} />}
       {part && <div className="absolute -inset-y-0.5 w-px bg-zinc-400" style={{ left: x(100) }} title="100 % : sa part" />}
       {equipe != null && (
@@ -539,59 +540,81 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
     { cle: 'lui', nom: b.prenom, couleur: teinte, valeurs: pause ? pauseMois(data, b.id) : valeurMois(data, b.id, indicateur) },
     { cle: 'regle', nom: pause ? '20 min' : '100 %', couleur: GRIS, valeurs: data.mois.map(() => regle), discret: true },
   ]
+  // A row the curve follows: clickable, tinted when picked. The words behind
+  // each figure live in its tooltip, not on the card (Vincent 2026-12-08).
+  const ligne = (i: Indicateur, contenu: ReactNode, classe = '') => (
+    <div
+      key={i} role="button" tabIndex={0} aria-pressed={indicateur === i}
+      onClick={() => onIndicateur(i)}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onIndicateur(i) } }}
+      title={`${i === 'pauses' ? 'Pause moyenne' : LIBELLES[i]} : ${i === 'pauses' ? `${b.pauses.jours - b.pauses.auDela} jours sur ${b.pauses.jours} à 20 min ou moins` : detailDe(b, i)}. ${AIDES[i]}`}
+      className={cn(
+        'cursor-pointer rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50',
+        indicateur === i ? 'bg-accent/10' : 'hover:bg-muted/60', classe,
+      )}
+    >
+      {contenu}
+    </div>
+  )
+  const ecartPts = (v: number | null) => (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
+  const pauseEcart = b.pauses.moyenneMin === null ? '' : `${b.pauses.moyenneMin - PAUSE_CIBLE > 0 ? '+' : ''}${fmtNum(un(b.pauses.moyenneMin - PAUSE_CIBLE)!, 1)} min`
+  const titreSection = (t: string) => <p className="mb-1 mt-4 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t}</p>
+  const travail = b.indicateurs.travail
   return (
     <div className="grid gap-4 xl:grid-cols-6">
-      <Widget
-        titre={`Le bilan de ${b.prenom}`} largeur="moitie"
-        detail="Chaque mesure face à sa règle : 100 % = sa part des tâches, une pause de 20 min, tous les jours à l’heure (5 min à l’arrivée comme au départ). Cliquer sur une ligne pour la suivre mois par mois."
-      >
-        <div className="flex items-center gap-3 mb-2">
+      <Widget titre={`Le bilan de ${b.prenom}`} largeur="moitie" detail="Chaque mesure face à sa règle : 100 % = sa part des tâches, une pause de 20 min, tous les jours à l’heure. Cliquer sur une ligne pour la suivre mois par mois ; survoler pour le détail.">
+        <div className="flex items-center gap-3">
           <Photo id={b.id} nom={b.prenom} grande />
           <div className="min-w-0">
             <p className="text-base font-semibold truncate">{b.prenom} {b.nom}</p>
-            <p className="text-xs text-muted-foreground">{b.jours} jours pointés · {heures(b.presenceMin)} de présence, pauses déduites</p>
+            <p className="text-xs text-muted-foreground">{b.jours} jours pointés</p>
           </div>
         </div>
-        {GROUPES.map((g) => (
-          <section key={g.libelle} className="mt-3">
-            <p className="px-2 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.libelle}</p>
-            <ul className="space-y-0.5">
-              {g.indicateurs.map((i) => {
-                const p = i === 'pauses'
-                const v = b.indicateurs[i]
-                const ecart = p
-                  ? (b.pauses.moyenneMin === null ? '' : `${b.pauses.moyenneMin - PAUSE_CIBLE > 0 ? '+' : ''}${fmtNum(un(b.pauses.moyenneMin - PAUSE_CIBLE)!, 1)} min`)
-                  : (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
-                return (
-                  <li
-                    key={i} role="button" tabIndex={0} aria-pressed={indicateur === i}
-                    onClick={() => onIndicateur(i)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onIndicateur(i) } }}
-                    title={AIDES[i]}
-                    className={cn(
-                      'cursor-pointer rounded-md px-2 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50',
-                      indicateur === i ? 'bg-accent/10' : 'hover:bg-muted/60',
-                    )}
-                  >
-                    <div className="grid grid-cols-[minmax(0,8.5rem)_1fr_4rem_4.5rem] items-center gap-3">
-                      <span className="truncate text-sm font-medium">{p ? 'Pause moyenne' : LIBELLES[i]}</span>
-                      {p ? <JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teinte} />
-                        : <Jauge valeur={v} objectif={null} part={estPart(i)} couleur={teinte} />}
-                      <span className="text-right text-sm font-semibold tabular-nums">{p ? fmtMin(b.pauses.moyenneMin) : fmtPct(v)}</span>
-                      <span className="text-right text-xs tabular-nums text-muted-foreground">{ecart}</span>
-                    </div>
-                    <p className="mt-0.5 truncate pl-[calc(min(8.5rem,30%)+0.75rem)] text-xs text-muted-foreground">
-                      {p ? `${b.pauses.jours - b.pauses.auDela} jours sur ${b.pauses.jours} à 20 min ou moins` : detailDe(b, i)}
-                    </p>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+
+        {titreSection('Production')}
+        {/* The overall part leads: big figure, thick bar. The four tasks it is
+            made of hang under it, indented on a rail, thin and quiet. */}
+        {ligne('travail', (
+          <div className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-4 px-2 py-2.5">
+            <span className="text-sm font-semibold">Part du travail</span>
+            <Jauge valeur={travail} objectif={null} part couleur={teinte} hauteur="h-4" />
+            <span className="text-right leading-none">
+              <span className="block text-2xl font-semibold tabular-nums">{fmtPct(travail)}</span>
+              <span className="text-[11px] tabular-nums text-muted-foreground">{ecartPts(travail)}</span>
+            </span>
+          </div>
         ))}
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-zinc-400" />100 % = sa part · 20 min de pause</span>
+        <div className="ml-5 mt-1 border-l-2 border-border pl-2">
+          {TACHES.map((t) => ligne(t, (
+            <div className="grid grid-cols-[minmax(0,6.5rem)_1fr_5rem] items-center gap-4 px-2 py-1">
+              <span className="truncate text-xs text-muted-foreground">{LIBELLES_TACHE[t]}</span>
+              <Jauge valeur={b.indicateurs[t]} objectif={null} part couleur={teinte} hauteur="h-1.5" />
+              <span className="text-right text-xs font-medium tabular-nums">{fmtPct(b.indicateurs[t])}</span>
+            </div>
+          )))}
         </div>
+
+        {titreSection('Pointeuse')}
+        {ligne('pauses', (
+          <div className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-4 px-2 py-2">
+            <span className="text-sm font-medium">Pause moyenne</span>
+            <JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teinte} />
+            <span className="text-right leading-tight">
+              <span className="block text-base font-semibold tabular-nums">{fmtMin(b.pauses.moyenneMin)}</span>
+              <span className="text-[11px] tabular-nums text-muted-foreground">{pauseEcart}</span>
+            </span>
+          </div>
+        ))}
+        {ligne('ponctualite', (
+          <div className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-4 px-2 py-2">
+            <span className="text-sm font-medium">Jours à l’heure</span>
+            <Jauge valeur={b.indicateurs.ponctualite} objectif={null} part={false} couleur={teinte} />
+            <span className="text-right leading-tight">
+              <span className="block text-base font-semibold tabular-nums">{fmtPct(b.indicateurs.ponctualite)}</span>
+              <span className="text-[11px] tabular-nums text-muted-foreground">{ecartPts(b.indicateurs.ponctualite)}</span>
+            </span>
+          </div>
+        ))}
       </Widget>
 
       <CarteGraphique
