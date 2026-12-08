@@ -9,7 +9,7 @@ import { apiFetch } from '@/lib/api'
 export const TACHES = ['fins', 'nettoyages', 'defauts', 'visitages'] as const
 export type Tache = (typeof TACHES)[number]
 
-export const INDICATEURS = ['travail', 'fins', 'nettoyages', 'defauts', 'visitages', 'pauses', 'ponctualite', 'sans_piece_laissee'] as const
+export const INDICATEURS = ['travail', 'fins', 'nettoyages', 'defauts', 'visitages', 'pauses', 'ponctualite', 'pieces_laissees'] as const
 export type Indicateur = (typeof INDICATEURS)[number]
 export type Indicateurs = Record<Indicateur, number | null>
 
@@ -21,7 +21,7 @@ export const LIBELLES: Record<Indicateur, string> = {
   visitages: 'Pièces visitées',
   pauses: 'Pauses de 20 min',
   ponctualite: 'Jours à l’heure',
-  sans_piece_laissee: 'Départs sans pièce laissée',
+  pieces_laissees: 'Pièces laissées par poste',
 }
 
 /** The words of the indicator switch. */
@@ -33,14 +33,20 @@ export const COURTS: Record<Indicateur, string> = {
   visitages: 'Visites',
   pauses: 'Pauses',
   ponctualite: 'À l’heure',
-  sans_piece_laissee: 'Sans pièce',
+  pieces_laissees: 'Pièces laissées',
 }
 
 /** The indicators that take an objective (the API's AVEC_OBJECTIF, Vincent
  *  2026-12-08). The others are read against 100 %: a task share's is his part,
  *  punctuality's is every day on time. */
-export const AVEC_OBJECTIF = ['pauses', 'sans_piece_laissee'] as const satisfies readonly Indicateur[]
+export const AVEC_OBJECTIF = ['pauses'] as const satisfies readonly Indicateur[]
 export const avecObjectif = (i: Indicateur) => (AVEC_OBJECTIF as readonly Indicateur[]).includes(i)
+
+/** The indicator that is a count (pieces per poste), not a percentage: lower is better, no objective. */
+export const estCompte = (i: Indicateur) => i === 'pieces_laissees'
+
+/** Pieces, to one decimal: 2,5. */
+export const fmtPieces = (v: number | null) => (v === null ? '—' : String(v).replace('.', ','))
 
 /** What each indicator measures, for the « i » and the rows. */
 export const AIDES: Record<Indicateur, string> = {
@@ -54,8 +60,8 @@ export const AIDES: Record<Indicateur, string> = {
   pauses:
     'Les jours où sa pause est restée à 20 min ou moins. Seules comptent les pauses pointées au bouton Pause : une sortie entre deux pointages (un arrangement) n’est pas une pause, et un jour sans pause pointée sort des chiffres.',
   ponctualite: 'Pas plus de 5 min de retard à l’arrivée, pas de départ plus de 5 min avant la fin du poste.',
-  sans_piece_laissee:
-    'Les fois où il est le dernier bonnetier à partir sans laisser de pièce à visiter (pièces finies dans les 24 h), sur toutes ces fois. Deux bonnetiers qui partent ensemble se partagent les pièces.',
+  pieces_laissees:
+    'À chaque fin de poste, les pièces finies pendant son poste qui attendent encore le visitage quand il pointe sa sortie. Les 30 dernières minutes ne comptent pas ; deux bonnetiers qui partent ensemble se les partagent. Une estimation par recoupement, en pièces par poste : moins, c’est mieux.',
 }
 
 export const LIBELLES_TACHE: Record<Tache, string> = {
@@ -81,7 +87,8 @@ export interface BilanBonnetier {
   /** Pause button only; `tranches` = under 18, 18-20, 21-22, over 22 min. */
   pauses: { jours: number; auDela: number; moyenneMin: number | null; soldeMin: number; sansPause: number; tranches: [number, number, number, number] }
   ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
-  piecesLaissees: { departs: number; sansPiece: number; pieces: number }
+  /** `pieces`: his share over `postes`; `parPoste` = the indicator. */
+  piecesLaissees: { postes: number; pieces: number; parPoste: number | null }
   indicateurs: Indicateurs
   /** Web only: set on a day-hours salarié shown in the « À l'heure » tab (« 9 h – 18 h »). */
   horaire?: string
@@ -130,7 +137,7 @@ export function avecJournee(data: ReponseBilan): ReponseBilan {
     travail: { faitMin: 0, duMin: 0, part: null },
     pauses: { jours: 0, auDela: 0, moyenneMin: null, soldeMin: 0, sansPause: 0, tranches: [0, 0, 0, 0] },
     ponctualite: j.ponctualite,
-    piecesLaissees: { departs: 0, sansPiece: 0, pieces: 0 },
+    piecesLaissees: { postes: 0, pieces: 0, parPoste: null },
     indicateurs: { ...SANS_INDICATEUR, ponctualite: j.aLHeure },
   }))
   return {
@@ -263,8 +270,8 @@ export function detailDe(b: BilanBonnetier, i: Indicateur): string {
       return `moy. ${fmtMin(b.pauses.moyenneMin)} · ${b.pauses.jours - b.pauses.auDela} j. sur ${b.pauses.jours}`
     case 'ponctualite':
       return `${b.ponctualite.aLHeure} jours sur ${b.ponctualite.joursJuges} jugés`
-    case 'sans_piece_laissee':
-      return `${b.piecesLaissees.sansPiece} fois sur ${b.piecesLaissees.departs}`
+    case 'pieces_laissees':
+      return `${fmtPieces(b.piecesLaissees.pieces)} pièces sur ${b.piecesLaissees.postes} postes`
     default:
       return `${b.taches[i].fait} pour ${String(b.taches[i].du).replace('.', ',')} dues`
   }

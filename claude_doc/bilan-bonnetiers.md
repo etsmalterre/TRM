@@ -75,12 +75,15 @@
   de bilan individuel ni de PDF pour eux (ligne non cliquable), pas de pauses (ils ont le repas, contrôlé
   par le rapport du matin). ⚠️ Mickaël sort à 40 % sur 12 mois (9 h 06-9 h 09, 17 h 48-17 h 53) : vérifier
   son horaire réel avant d'en parler — un arrangement se corrige dans `HORAIRES_FIXES`, pas ici.
-- **Départs sans pièce laissée** : quand le dernier bonnetier suivi part, les pièces finies dans
-  les 24 h et pas encore visitées sont « laissées » ; partagées entre ceux partis dans les 15
-  dernières minutes. ⚠️ Olivier fait ~88 % des visites et part à 17 h 30 : ce taux est bas pour
-  tout le monde, c'est une mesure, pas un défaut d'un bonnetier.
+- **Pièces laissées par poste** (`pieces_laissees`, Vincent 2026-12-08, remplace « Départs sans pièce
+  laissée », qui ne jugeait que le dernier départ de l'atelier) : à **chaque** poste, les pièces finies
+  pendant le poste, **hors ses 30 dernières minutes** (`MARGE_FIN_POSTE_MS`), et pas encore visitées
+  quand il pointe sa sortie ; partagées entre les bonnetiers sortis à 15 min près. Lu en **pièces par
+  poste**, plus bas = mieux (`estCompte`), **sans objectif**, dans le groupe **Production**. ⚠️ Une
+  estimation : à deux qui partent ensemble, même chiffre ; les écarts sont modestes (2,4-3,1 au S2 2026)
+  et le matin/l'après-midi pèsent pareil (vérifié). Les 30 min retirées évitent ~1 pièce de bruit par poste.
 - **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime), ⚠️ **seulement pour les
-  pauses et les départs sans pièce laissée** (`AVEC_OBJECTIF` ; Vincent 2026-12-08). **Pas d'objectif
+  pauses** (`AVEC_OBJECTIF` ; Vincent 2026-12-08). **Pas d'objectif
   sur les jours à l'heure** (retiré le même jour) : être à l'heure est la règle, tous les jours ; le
   résultat se lit contre 100 %. Les parts de tâches n'en ont pas : elles se compensent (moyenne = 100 % par
   construction), leur objectif est toujours « sa part », 100 %, et l'écart se lit contre 100. Les vieilles
@@ -95,9 +98,9 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 
 - **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
   comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
-  sur un mois = la période) · table Pointeuse. Sur À l'heure / Sans pièce, une carte de
-  barres brutes (retards, pièces) s'ajoute ; sur Pauses, la carte « Ses pauses, jour par jour ».
-  Le sélecteur est en deux groupes, **Production** (Travail + tâches) et **Pointeuse**. Un clic sur un bonnetier ouvre sa vue.
+  sur un mois = la période) · table Pointeuse. Sur À l'heure / Pièces laissées, une carte de
+  barres brutes (retards, pièces au total) s'ajoute ; sur Pauses, la carte « Ses pauses, jour par jour ».
+  Le sélecteur est en deux groupes, **Production** (Travail + tâches + Pièces laissées) et **Pointeuse** (Pauses, À l'heure). Un clic sur un bonnetier ouvre sa vue.
   ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le
   2026-12-08) : un compte brut suit la présence, pas l'effort, et son « 27 % du total » se lisait
   contre le « 107 % de sa part » du classement. Ne pas le remettre.
