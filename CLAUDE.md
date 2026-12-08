@@ -949,7 +949,7 @@ numbers**: the two apps ship independently, so TRM started its own count at **0.
 
 ## Conventions
 
-- ⚠️ **Landing a worktree is the user's call**: never run `/feature-complete` (or its steps by hand — push to master, `down.mjs --remove`) unless Vincent typed it; « fix it on prod » is not it. Finish, say it's ready, stop.
+- ⚠️ **Landing a worktree**: `/feature-complete` runs when Vincent types it, or when he asks for a deploy that needs a worktree a Claude session created for that work: the deploying session lands it first (skill § « When it runs », 2026-12-08). Never otherwise: « fix it on prod » with no deploy asked is not it, nor a worktree carrying other work.
 - **Code**: English. **UI**: French. **Comments**: English.
 - **"check last screenshot"** → read the latest file in `%USERPROFILE%\Pictures\Screenshots`.
 - Git remote: `github.com/etsmalterre/TRM` (etsmalterre account).

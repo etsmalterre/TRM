@@ -5,6 +5,11 @@
 Invoke with `/trm_deploy` **from the TRM main checkout** to deploy a TRM web bundle
 to production.
 
+**Unlanded work ships first.** If what Vincent asks to ship sits in a worktree a Claude session created
+(`git worktree list`: a `feat/*` with commits not on `origin/master`, for this work), land it with
+`/feature-complete` from that worktree first (that skill's § « When it runs »), then deploy. Never leave
+it for Vincent to land by hand, and never land a worktree carrying other work.
+
 ## Targets — the monorepo ships FOUR bundles, to four hosts
 
 `/trm_deploy [web|atelier|trs|pointage|all]`. Everything below is identical per target except
