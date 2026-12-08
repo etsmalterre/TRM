@@ -364,7 +364,7 @@ function Bulle({ series, axe, i, gauche, largeur, total, unite, astuce, vise }: 
       {(total ? [...lignes].reverse() : lignes).map((s) => (
         <p key={s.cle} className={cn('mt-1 flex items-center gap-1.5 text-[11px] transition-opacity', vise && vise !== s.cle && 'opacity-45')}>
           <span className="h-0.5 w-3 flex-shrink-0 rounded-full" style={{ backgroundColor: s.couleur }} />
-          <span className="font-semibold tabular-nums text-foreground">{fmtNum(s.valeurs[i])}</span>
+          <span className="font-semibold tabular-nums text-foreground">{fmtNum(s.valeurs[i])}{AXE_SUFFIXE[unite] ?? ''}</span>
           <span className="text-muted-foreground">{s.nom}</span>
         </p>
       ))}
