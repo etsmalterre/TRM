@@ -107,9 +107,11 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   Production et Pointeuse**, chaque mesure contre sa règle (écart en points, ou en minutes pour la pause
   moyenne, jauge 15-25 min) ; à droite la **courbe de la ligne choisie**, avec la règle (100 % / 20 min)
   en trait gris. ⚠️ **Pas de moyenne des bonnetiers** : le bilan d'un bonnetier ne dépend pas des autres.
-  Plus de carte « En chiffres » ni de courbe en bas. **Peu de texte** (même jour) : la Part du travail
-  mène (gros chiffre, barre épaisse), les quatre tâches qui la composent pendent dessous, **en retrait sur
-  un rail**, barres fines, sans écart ni détail ; le détail (« 896 pour 842 dues ») est dans l'info-bulle.
+  Plus de carte « En chiffres » ni de courbe en bas. **Peu de texte, des cases** (même jour, deuxième essai — le
+  rail en retrait a été jugé « moche ») : la Part du travail est une grande case, sa barre **empilée des
+  quatre tâches dans leur couleur** (`COULEUR_TACHE`, bleus / vert / violet, jamais rouge ni ambre), trait
+  foncé à 100 % ; dessous, quatre petites cases (pastille de couleur, %, barre fine) ; Pointeuse = deux
+  cases. Clic sur une case = sa courbe à droite (dans la couleur de la tâche) ; le détail est en info-bulle.
   Sous le nom, les jours pointés seulement (plus les heures de présence). Le PDF suit (sections, colonne « Règle », sans
   « Équipe » ni « En chiffres »). La comparaison entre bonnetiers reste la vue « Tous ».
 - **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.

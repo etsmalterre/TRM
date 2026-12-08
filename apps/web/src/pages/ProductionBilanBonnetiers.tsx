@@ -25,9 +25,9 @@ import { API_URL } from '@/lib/api'
 import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
-  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
+  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, POIDS_MIN, PREREGLAGES, TACHES,
   aujourdhuiParis, avecJournee, avecObjectif, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
-  type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
+  type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan, type Tache,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
   BarresClassees, CarteGraphique, Courbes, GRIS, HAUTEUR_MIN, HauteurGraphiques, PALETTE, PALETTE_CATEGORIES, Widget,
@@ -528,6 +528,11 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
 // 2026-12-08): his part of the work is 100 %, a pause is 20 min, every day on
 // time. His figures on the left in two sections, production then time clock;
 // on the right, the one he picked, month by month.
+/** One colour per task, in the bonnetier's card: his overall bar is made of
+ *  them, segment by segment, and each task tile carries its own. Blues,
+ *  green and violet: no red nor amber, these are measures, not alerts. */
+const COULEUR_TACHE: Record<Tache, string> = { fins: '#2343AD', nettoyages: '#3B7DC9', defauts: '#17915B', visitages: '#7C3AED' }
+
 function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   data: ReponseBilan; b: BilanBonnetier; indicateur: Indicateur; onIndicateur: (i: Indicateur) => void; onPeriode: (p: Plage) => void
 }) {
@@ -536,33 +541,38 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   const pause = indicateur === 'pauses'
   const unite = pause ? 'min' : '%'
   const regle = pause ? PAUSE_CIBLE : 100
+  const tache = (TACHES as readonly string[]).includes(indicateur) ? (indicateur as Tache) : null
   const series: Serie[] = [
-    { cle: 'lui', nom: b.prenom, couleur: teinte, valeurs: pause ? pauseMois(data, b.id) : valeurMois(data, b.id, indicateur) },
+    { cle: 'lui', nom: b.prenom, couleur: tache ? COULEUR_TACHE[tache] : teinte, valeurs: pause ? pauseMois(data, b.id) : valeurMois(data, b.id, indicateur) },
     { cle: 'regle', nom: pause ? '20 min' : '100 %', couleur: GRIS, valeurs: data.mois.map(() => regle), discret: true },
   ]
-  // A row the curve follows: clickable, tinted when picked. The words behind
+  const ecartPts = (v: number | null) => (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
+  const pauseEcart = b.pauses.moyenneMin === null ? '' : `${b.pauses.moyenneMin - PAUSE_CIBLE > 0 ? '+' : ''}${fmtNum(un(b.pauses.moyenneMin - PAUSE_CIBLE)!, 1)} min`
+  // A tile the curve follows: clickable, ringed when picked. The words behind
   // each figure live in its tooltip, not on the card (Vincent 2026-12-08).
-  const ligne = (i: Indicateur, contenu: ReactNode, classe = '') => (
+  const tuile = (i: Indicateur, contenu: ReactNode, classe = '') => (
     <div
       key={i} role="button" tabIndex={0} aria-pressed={indicateur === i}
       onClick={() => onIndicateur(i)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onIndicateur(i) } }}
-      title={`${i === 'pauses' ? 'Pause moyenne' : LIBELLES[i]} : ${i === 'pauses' ? `${b.pauses.jours - b.pauses.auDela} jours sur ${b.pauses.jours} à 20 min ou moins` : detailDe(b, i)}. ${AIDES[i]}`}
+      title={`${i === 'pauses' ? `${b.pauses.jours - b.pauses.auDela} jours sur ${b.pauses.jours} à 20 min ou moins` : detailDe(b, i)}. ${AIDES[i]}`}
       className={cn(
-        'cursor-pointer rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50',
-        indicateur === i ? 'bg-accent/10' : 'hover:bg-muted/60', classe,
+        'cursor-pointer rounded-xl border bg-white p-3 outline-none transition-all focus-visible:ring-2 focus-visible:ring-accent/50',
+        indicateur === i ? 'border-accent ring-2 ring-accent/30 shadow-sm' : 'border-border/60 hover:border-border hover:shadow-sm', classe,
       )}
     >
       {contenu}
     </div>
   )
-  const ecartPts = (v: number | null) => (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
-  const pauseEcart = b.pauses.moyenneMin === null ? '' : `${b.pauses.moyenneMin - PAUSE_CIBLE > 0 ? '+' : ''}${fmtNum(un(b.pauses.moyenneMin - PAUSE_CIBLE)!, 1)} min`
-  const titreSection = (t: string) => <p className="mb-1 mt-4 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t}</p>
+  const section = (t: string) => <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t}</p>
   const travail = b.indicateurs.travail
+  // His overall part, cut into what each task brought: its weighted minutes
+  // over the minutes he owed. The segments add up to the figure.
+  const apport = TACHES.map((t) => ({ t, v: b.travail.duMin ? (b.taches[t].fait * POIDS_MIN[t] * 100) / b.travail.duMin : 0 }))
+  const x = (v: number) => `${(Math.min(Math.max(v, 0), 150) / 150) * 100}%`
   return (
     <div className="grid gap-4 xl:grid-cols-6">
-      <Widget titre={`Le bilan de ${b.prenom}`} largeur="moitie" detail="Chaque mesure face à sa règle : 100 % = sa part des tâches, une pause de 20 min, tous les jours à l’heure. Cliquer sur une ligne pour la suivre mois par mois ; survoler pour le détail.">
+      <Widget titre={`Le bilan de ${b.prenom}`} largeur="moitie" detail="Chaque mesure face à sa règle : 100 % = sa part des tâches, une pause de 20 min, tous les jours à l’heure. Cliquer sur une case pour la suivre mois par mois ; survoler pour le détail.">
         <div className="flex items-center gap-3">
           <Photo id={b.id} nom={b.prenom} grande />
           <div className="min-w-0">
@@ -571,50 +581,61 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
           </div>
         </div>
 
-        {titreSection('Production')}
-        {/* The overall part leads: big figure, thick bar. The four tasks it is
-            made of hang under it, indented on a rail, thin and quiet. */}
-        {ligne('travail', (
-          <div className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-4 px-2 py-2.5">
-            <span className="text-sm font-semibold">Part du travail</span>
-            <Jauge valeur={travail} objectif={null} part couleur={teinte} hauteur="h-4" />
-            <span className="text-right leading-none">
-              <span className="block text-2xl font-semibold tabular-nums">{fmtPct(travail)}</span>
-              <span className="text-[11px] tabular-nums text-muted-foreground">{ecartPts(travail)}</span>
-            </span>
-          </div>
-        ))}
-        <div className="ml-5 mt-1 border-l-2 border-border pl-2">
-          {TACHES.map((t) => ligne(t, (
-            <div className="grid grid-cols-[minmax(0,6.5rem)_1fr_5rem] items-center gap-4 px-2 py-1">
-              <span className="truncate text-xs text-muted-foreground">{LIBELLES_TACHE[t]}</span>
-              <Jauge valeur={b.indicateurs[t]} objectif={null} part couleur={teinte} hauteur="h-1.5" />
-              <span className="text-right text-xs font-medium tabular-nums">{fmtPct(b.indicateurs[t])}</span>
+        {section('Production')}
+        {tuile('travail', (
+          <>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold">Part du travail</span>
+              <span className="flex items-baseline gap-2">
+                <span className="text-xs tabular-nums text-muted-foreground">{ecartPts(travail)}</span>
+                <span className="text-3xl font-semibold tabular-nums leading-none">{fmtPct(travail)}</span>
+              </span>
             </div>
+            {/* The bar is the four tasks end to end, in their colours; the dark tick is 100 %, his part. */}
+            <div className="relative mt-3 flex h-5 overflow-hidden rounded-full bg-muted">
+              {apport.map(({ t, v }) => (
+                <div key={t} className="h-full first:rounded-l-full" style={{ width: x(v), backgroundColor: COULEUR_TACHE[t] }} title={`${LIBELLES_TACHE[t]} : ${fmtNum(v)} points`} />
+              ))}
+              <div className="absolute -inset-y-0.5 w-0.5 bg-foreground/70" style={{ left: x(100) }} title="100 % : sa part" />
+            </div>
+          </>
+        ), 'p-4')}
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {TACHES.map((t) => tuile(t, (
+            <>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: COULEUR_TACHE[t] }} />
+                <span className="truncate">{LIBELLES_TACHE[t]}</span>
+              </span>
+              <span className="mt-1 block text-xl font-semibold tabular-nums">{fmtPct(b.indicateurs[t])}</span>
+              <span className="mt-1.5 block"><Jauge valeur={b.indicateurs[t]} objectif={null} part couleur={COULEUR_TACHE[t]} hauteur="h-1.5" /></span>
+            </>
           )))}
         </div>
 
-        {titreSection('Pointeuse')}
-        {ligne('pauses', (
-          <div className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-4 px-2 py-2">
-            <span className="text-sm font-medium">Pause moyenne</span>
-            <JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teinte} />
-            <span className="text-right leading-tight">
-              <span className="block text-base font-semibold tabular-nums">{fmtMin(b.pauses.moyenneMin)}</span>
-              <span className="text-[11px] tabular-nums text-muted-foreground">{pauseEcart}</span>
-            </span>
-          </div>
-        ))}
-        {ligne('ponctualite', (
-          <div className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-4 px-2 py-2">
-            <span className="text-sm font-medium">Jours à l’heure</span>
-            <Jauge valeur={b.indicateurs.ponctualite} objectif={null} part={false} couleur={teinte} />
-            <span className="text-right leading-tight">
-              <span className="block text-base font-semibold tabular-nums">{fmtPct(b.indicateurs.ponctualite)}</span>
-              <span className="text-[11px] tabular-nums text-muted-foreground">{ecartPts(b.indicateurs.ponctualite)}</span>
-            </span>
-          </div>
-        ))}
+        {section('Pointeuse')}
+        <div className="grid grid-cols-2 gap-2">
+          {tuile('pauses', (
+            <>
+              <span className="text-xs text-muted-foreground">Pause moyenne</span>
+              <span className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="text-xl font-semibold tabular-nums">{fmtMin(b.pauses.moyenneMin)}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">{pauseEcart}</span>
+              </span>
+              <span className="mt-1.5 block"><JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teinte} /></span>
+            </>
+          ))}
+          {tuile('ponctualite', (
+            <>
+              <span className="text-xs text-muted-foreground">Jours à l’heure</span>
+              <span className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="text-xl font-semibold tabular-nums">{fmtPct(b.indicateurs.ponctualite)}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">{ecartPts(b.indicateurs.ponctualite)}</span>
+              </span>
+              <span className="mt-1.5 block"><Jauge valeur={b.indicateurs.ponctualite} objectif={null} part={false} couleur={teinte} /></span>
+            </>
+          ))}
+        </div>
       </Widget>
 
       <CarteGraphique
