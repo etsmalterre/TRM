@@ -1,0 +1,220 @@
+// Production › Bilan bonnetiers: the API's shapes, the reads, the periods.
+// The rules of every figure live in the MPS API (ETM apps/api
+// lib/bilan-bonnetiers-trm.ts); this file only fetches and lays out.
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { apiFetch } from '@/lib/api'
+
+// ── The API's answer (mirror of ETM apps/api lib/bilan-bonnetiers-trm*.ts) ──
+
+export const TACHES = ['fins', 'nettoyages', 'defauts', 'visitages'] as const
+export type Tache = (typeof TACHES)[number]
+
+export const INDICATEURS = ['travail', 'fins', 'nettoyages', 'defauts', 'visitages', 'pauses', 'ponctualite', 'sans_piece_laissee'] as const
+export type Indicateur = (typeof INDICATEURS)[number]
+export type Indicateurs = Record<Indicateur, number | null>
+
+export const LIBELLES: Record<Indicateur, string> = {
+  travail: 'Part du travail',
+  fins: 'Fins de pièce',
+  nettoyages: 'Nettoyages',
+  defauts: 'Défauts notés',
+  visitages: 'Pièces visitées',
+  pauses: 'Pauses de 20 min',
+  ponctualite: 'Jours à l’heure',
+  sans_piece_laissee: 'Départs sans pièce laissée',
+}
+
+/** The words of the indicator switch. */
+export const COURTS: Record<Indicateur, string> = {
+  travail: 'Travail',
+  fins: 'Fins',
+  nettoyages: 'Nettoyages',
+  defauts: 'Défauts',
+  visitages: 'Visites',
+  pauses: 'Pauses',
+  ponctualite: 'À l’heure',
+  sans_piece_laissee: 'Sans pièce',
+}
+
+/** What each indicator measures, for the « i » and the rows. */
+export const AIDES: Record<Indicateur, string> = {
+  travail:
+    'La part des tâches de l’atelier qu’il a prise. 100 % = sa part, au prorata des bonnetiers pointés au moment de chaque tâche (pauses déduites). Chaque tâche compte en minutes : fin de pièce 5, nettoyage 3, visite 5, défaut 1.',
+  fins: 'Fins de pièce faites, sur celles qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
+  nettoyages: 'Nettoyages faits, sur ceux qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
+  defauts: 'Défauts notés au métier, sur ceux qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
+  visitages:
+    'Pièces visitées ou pesées, sur celles qui lui revenaient au prorata des bonnetiers pointés. Olivier et les régleurs font la plupart des visites : elles ne comptent pour personne.',
+  pauses: 'Les jours dont les pauses font 20 min à 5 min près, sur ses jours pointés (règles du rapport de pointage).',
+  ponctualite:
+    'Les jours arrivé au plus 5 min après le planning et parti au plus 10 min avant, sur ses jours au planning. Un jour à plus d’une heure du planning n’est pas jugé : le planning n’avait pas suivi un échange.',
+  sans_piece_laissee:
+    'Les fois où il est le dernier bonnetier à partir sans laisser de pièce à visiter (pièces finies dans les 24 h), sur toutes ces fois. Deux bonnetiers qui partent ensemble se partagent les pièces.',
+}
+
+export const LIBELLES_TACHE: Record<Tache, string> = {
+  fins: 'Fins de pièce',
+  nettoyages: 'Nettoyages',
+  defauts: 'Défauts notés',
+  visitages: 'Pièces visitées',
+}
+
+/** Minutes of a task in the overall part (the API's POIDS_MIN). */
+export const POIDS_MIN: Record<Tache, number> = { fins: 5, nettoyages: 3, defauts: 1, visitages: 5 }
+
+export interface PartTache { fait: number; du: number; part: number | null }
+
+export interface BilanBonnetier {
+  id: number
+  prenom: string
+  nom: string
+  jours: number
+  presenceMin: number
+  taches: Record<Tache, PartTache>
+  travail: { faitMin: number; duMin: number; part: number | null }
+  pauses: { jours: number; dansLaCible: number; sansPause: number; totalMin: number; depassementMin: number }
+  ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
+  piecesLaissees: { departs: number; sansPiece: number; pieces: number }
+  indicateurs: Indicateurs
+}
+
+export interface MoisBilan { mois: string; du: string; au: string; bonnetiers: { id: number; indicateurs: Indicateurs }[] }
+
+export interface ReponseBilan {
+  du: string
+  au: string
+  bonnetiers: BilanBonnetier[]
+  horsBilan: Record<Tache, number>
+  total: Record<Tache, number>
+  mois: MoisBilan[]
+  objectifs: Indicateurs
+}
+
+export interface Reglages {
+  objectifs: Indicateurs
+  historique: { indicateur: Indicateur; valeur: number | null; depuis: string }[]
+  bonnetiers: { id: number; prenom: string; nom: string; suivi: boolean }[]
+}
+
+export const BASE = '/bilan-bonnetiers-trm'
+
+export function useBilan(du: string, au: string, actif: boolean) {
+  return useQuery({
+    queryKey: ['bilan-bonnetiers-trm', du, au],
+    queryFn: () => apiFetch<ReponseBilan>(`${BASE}?du=${du}&au=${au}`),
+    enabled: actif,
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useReglages(actif: boolean) {
+  return useQuery({
+    queryKey: ['bilan-bonnetiers-trm', 'reglages'],
+    queryFn: () => apiFetch<Reglages>(`${BASE}/reglages`),
+    enabled: actif,
+  })
+}
+
+// ── Periods ──────────────────────────────────────────────
+
+export interface Plage { du: string; au: string }
+
+export const PREREGLAGES = [
+  { cle: 'semestre', libelle: 'Semestre en cours' },
+  { cle: 'semestre-precedent', libelle: 'Semestre précédent' },
+  { cle: '3-mois', libelle: '3 derniers mois' },
+  { cle: 'mois', libelle: 'Ce mois-ci' },
+  { cle: 'mois-precedent', libelle: 'Le mois dernier' },
+  { cle: '12-mois', libelle: '12 derniers mois' },
+] as const
+export type Prereglage = (typeof PREREGLAGES)[number]['cle']
+
+const iso = (y: number, m: number, d: number) => {
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.toISOString().slice(0, 10)
+}
+const plusJours = (j: string, n: number) => iso(+j.slice(0, 4), +j.slice(5, 7), +j.slice(8, 10) + n)
+
+/** The Prime's semesters (prime-trm datesSemestre): 15 June → 14 December, 15 December → 14 June. */
+export function semestreDe(jour: string): Plage {
+  const y = +jour.slice(0, 4)
+  const juin = iso(y, 6, 15), dec = iso(y, 12, 15)
+  if (jour < juin) return { du: iso(y - 1, 12, 15), au: plusJours(juin, -1) }
+  if (jour >= dec) return { du: dec, au: plusJours(iso(y + 1, 6, 15), -1) }
+  return { du: juin, au: plusJours(dec, -1) }
+}
+
+/** A preset's days; the end never after today. */
+export function plageDe(p: Prereglage, aujourdhui: string): Plage {
+  const y = +aujourdhui.slice(0, 4), m = +aujourdhui.slice(5, 7)
+  const borne = (x: Plage): Plage => ({ du: x.du, au: x.au > aujourdhui ? aujourdhui : x.au })
+  switch (p) {
+    case 'semestre':
+      return borne(semestreDe(aujourdhui))
+    case 'semestre-precedent':
+      return semestreDe(plusJours(semestreDe(aujourdhui).du, -1))
+    case '3-mois':
+      return { du: iso(y, m - 3, +aujourdhui.slice(8, 10) + 1), au: aujourdhui }
+    case 'mois':
+      return { du: iso(y, m, 1), au: aujourdhui }
+    case 'mois-precedent':
+      return { du: iso(y, m - 1, 1), au: iso(y, m, 0) }
+    case '12-mois':
+      return { du: iso(y - 1, m, +aujourdhui.slice(8, 10) + 1), au: aujourdhui }
+  }
+}
+
+export function aujourdhuiParis(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(now)
+}
+
+export const estJour = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s)
+
+/** What the URL says: a preset (the semester by default) or two dates. */
+export function choixDe(get: (cle: string) => string | null, aujourdhui: string): { prereglage: Prereglage | null; plage: Plage } {
+  const du = get('du'), au = get('au')
+  if (estJour(du) && estJour(au) && du <= au) return { prereglage: null, plage: { du, au: au > aujourdhui ? aujourdhui : au } }
+  const p = PREREGLAGES.find((x) => x.cle === get('p'))?.cle ?? 'semestre'
+  return { prereglage: p, plage: plageDe(p, aujourdhui) }
+}
+
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+export const moisCourt = (m: string) => MOIS[+m.slice(5, 7) - 1]
+export const moisLong = (m: string) => `${MOIS_LONGS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`
+export const dateFr = (j: string) => `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}`
+
+// ── Figures ──────────────────────────────────────────────
+
+/** The team's average of an indicator, over the bonnetiers who have one. */
+export function moyenne(valeurs: readonly (number | null)[]): number | null {
+  const v = valeurs.filter((x): x is number => x !== null)
+  return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null
+}
+
+export const heures = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`
+
+/** The counts behind an indicator's percentage, in words. */
+export function detailDe(b: BilanBonnetier, i: Indicateur): string {
+  switch (i) {
+    case 'travail':
+      return `${heures(b.travail.faitMin)} pour ${heures(b.travail.duMin)} dues`
+    case 'pauses':
+      return `${b.pauses.dansLaCible} jours sur ${b.pauses.jours}`
+    case 'ponctualite':
+      return `${b.ponctualite.aLHeure} jours sur ${b.ponctualite.joursJuges} jugés`
+    case 'sans_piece_laissee':
+      return `${b.piecesLaissees.sansPiece} fois sur ${b.piecesLaissees.departs}`
+    default:
+      return `${b.taches[i].fait} pour ${String(b.taches[i].du).replace('.', ',')} dues`
+  }
+}
+
+/** A bonnetier's name as the charts write it: the first name, the initial of
+ *  the family name when two share a first name. */
+export function nomsCourts(b: readonly { id: number; prenom: string; nom: string }[]): Map<number, string> {
+  const prenoms = new Map<string, number>()
+  for (const x of b) prenoms.set(x.prenom, (prenoms.get(x.prenom) ?? 0) + 1)
+  return new Map(b.map((x) => [x.id, (prenoms.get(x.prenom) ?? 0) > 1 && x.nom ? `${x.prenom} ${x.nom[0]}.` : x.prenom || x.nom]))
+}

@@ -1,0 +1,79 @@
+# Production › Bilan bonnetiers
+
+> Construit le 2026-12-08 (worktrees appairés `target-bonnetier` : ETM pour l'API, TRM pour
+> l'écran). Demande de Vincent : « des mesures, pas des reproches ». Comparer les bonnetiers
+> entre eux avant de fixer des objectifs, puis imprimer le bilan de chacun, en pourcentage
+> face à l'objectif, pour l'entretien individuel.
+
+## Où vit le code
+
+| Morceau | Fichier |
+|---|---|
+| Règles pures + tests | `ETM/apps/api/src/lib/bilan-bonnetiers-trm.ts` (+ `.test.ts`) |
+| Lectures (PG natif + `analyserJours()`) | `ETM/apps/api/src/lib/bilan-bonnetiers-trm-charge.ts` |
+| Routes `/api/bilan-bonnetiers-trm` | `ETM/apps/api/src/routes/bilan-bonnetiers-trm.ts` |
+| PDF (une page par bonnetier) | `ETM/apps/api/src/lib/pdf/BilanBonnetierPdf.tsx` |
+| Migration `0104_bilan_bonnetiers_trm` | `ETM/apps/api/src/lib/mps-schema.ts` |
+| Contrôle (dev) | `ETM/apps/api/src/scripts/check-bilan-bonnetiers-trm.ts` |
+| Écran | `TRM/apps/web/src/pages/ProductionBilanBonnetiers.tsx` |
+| Données, périodes (+ tests) | `TRM/apps/web/src/components/bilan-bonnetiers/donnees.ts` |
+| Objectifs + bonnetiers suivis | `TRM/apps/web/src/components/bilan-bonnetiers/ReglagesDialog.tsx` |
+| Graphiques | `TRM/apps/web/src/components/bilan-bonnetiers/graphiques.tsx` — **miroir verbatim** de `admin-malterre/apps/web/src/components/charge-ops/graphiques.tsx` |
+
+## Décisions de Vincent (2026-12-08)
+
+- **Exclus** : les régleurs (`bonnetier.regleur = 1`, toujours) et **Olivier Petit (19), magasinier**.
+  Olivier est la première ligne de `trm_bilan_exclu`, posée par la migration ; la liste se change
+  dans le dialogue « Objectifs » (Bonnetiers suivis). Une tâche d'un exclu ne compte pour personne.
+- **Accès : Vincent seul.** Clé TRM `view_bilan_bonnetiers` (catégorie Production, fermée par défaut,
+  jamais seedée) sur **toutes** les routes, lectures comprises ; l'entrée de menu est cachée sans elle.
+  ⚠️ Un admin passe toujours (`trmUserHasPermission`) : « Vincent seul » vaut tant qu'il est le seul
+  admin membre de TRM.
+- **Retirés** : les redémarrages de métier (l'automate n'enregistre pas qui relance) et le TRS par
+  bonnetier (jugé non pertinent).
+- **Forme** : un écran dédié dans Production, pas des widgets du Tableau de bord (période commune,
+  vue d'un bonnetier, objectifs, impression). Mise en page = « Charge opérationnelle » de la Console.
+
+## Les indicateurs (tous en %)
+
+- **Part prise** (fins de pièce, nettoyages, défauts notés au métier, pièces visitées / pesées) :
+  les horaires sont **décalés** (5–12, 9–16, 13–20 mesurés sur la prod), jamais des binômes fixes ;
+  une tâche faite quand *n* bonnetiers suivis sont pointés (pauses déduites) en « doit » 1/*n* à
+  chacun. Part = fait / dû × 100 ; **100 = sa part**, au-delà = il en a pris plus. Une tâche de
+  quelqu'un qui n'était pas pointé n'est due que par lui.
+- **Part du travail** : la même chose pondérée en minutes (`POIDS_MIN`) : fin de pièce 5 et
+  nettoyage 3 (forfaits du TRS), visite 5 et défaut 1 (estimations, à revoir si Vincent le demande).
+- **Pauses de 20 min** : jours dont les pauses font 20 ± 5 min. **Jours à l'heure** : arrivée
+  ≤ planning + 5 min et départ ≥ fin − 10 min, seulement les jours au planning ; ⚠️ un jour à plus
+  de **60 min** du planning n'est pas jugé (« hors planning ») : sur la prod ce sont des échanges
+  d'équipe que le planning n'a jamais reçus (70 à 111 min de « retard » moyen sinon). Les jours
+  viennent d'**`analyserJours()`**, le lecteur du rapport de pointage du matin : jamais une copie.
+- **Départs sans pièce laissée** : quand le dernier bonnetier suivi part, les pièces finies dans
+  les 24 h et pas encore visitées sont « laissées » ; partagées entre ceux partis dans les 15
+  dernières minutes. ⚠️ Olivier fait ~88 % des visites et part à 17 h 30 : ce taux est bas pour
+  tout le monde, c'est une mesure, pas un défaut d'un bonnetier.
+- **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime) : un enregistrement
+  vaut à partir du jour même ; une période prend ceux en vigueur à sa **dernière** date ; deux
+  enregistrements le même jour se remplacent ; `valeur NULL` = plus d'objectif.
+
+## L'écran
+
+Barre collante : vue (tous / un bonnetier), période (semestre de la Prime 15/06 → 14/12 par défaut,
+préréglages ou deux dates), « Objectifs », « Imprimer ». Ligne de section : sélecteur d'indicateur
+que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `au`, `ind`).
+
+- **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
+  comptes et, pour « Travail », la part par tâche) · camembert « qui a fait » (les régleurs et non
+  suivis en gris, figés) ou barres brutes pour les taux · courbes mois par mois (clic sur un mois =
+  la période) · table Pointeuse. Un clic sur un bonnetier ouvre sa vue.
+- **Un bonnetier** : ses 8 indicateurs (jauge + objectif + rond gris = moyenne des bonnetiers) ·
+  ses tâches · la courbe de l'indicateur avec la moyenne et l'objectif · « En chiffres ».
+- **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.
+- **PDF** : `GET /pdf?du&au[&b=id]`, une page par bonnetier (tous si `b` absent), `companyTrm`.
+
+## Déploiement (à faire)
+
+1. `/etm_deploy` (migration `0104` appliquée par `deploy-api`, route, clé).
+2. `/trm_deploy`.
+3. Rien à accorder si Vincent est admin ; sinon accorder `view_bilan_bonnetiers` à lui seul.
+4. Vérifier sur la prod que la liste des suivis = Anaïs, Angélique, Daunovan, Marie.

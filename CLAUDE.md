@@ -106,6 +106,7 @@ warnings that would bite in the first hour) with a pointer to the dossier.
 | `claude_doc/fournitures.md` | Menu Fournitures (aiguilles, platines… : références, stock en registre, fournisseurs) + onglet Aiguilles de la maintenance, reprise du sheet de Nicolas |
 | `claude_doc/agents-ia.md` | Agents IA (Agents + Automates) : écrans d'ETM sur les montages TRM de l'API, `app: 'trm'`, droits |
 | `claude_doc/atelier-planning.md` | Atelier › Planning : comment l'atelier fait son planning (binômes, cycle de 4 semaines) + Tricobot « Faire le planning » (LIVA #1296) |
+| `claude_doc/bilan-bonnetiers.md` | Production › Bilan bonnetiers : part prise par bonnetier, pauses, ponctualité, pièces laissées, objectifs datés, PDF d'entretien |
 
 ## Atelier — la PWA mobile de l'atelier (`apps/atelier`)
 
@@ -408,7 +409,7 @@ Mirrors the legacy WinDev app in Tricotage Malterre mode (top → bottom):
 3. **Fils** — **Références** (`/fils/references`, shared verbatim with ETM), **Stock** (`/fils/stock`, implemented — TRM-specific, NOT shared, see "Fils › Stock" below), **Fournisseurs** (`/fils/fournisseurs`, shared verbatim with ETM)
 3b. **Fournitures** — Références, Stock, Gestion (`/fournitures/*`, TRM-only — see « Fournitures » above)
 4. **Tombé Métier** — **Références** (`/tombe-metier/references`, implemented — shared verbatim with ETM, see "Shared screens" below), Échantillons, **Stock** (`/tombe-metier/stock`, implemented — TRM-specific, NOT shared, see below). Menu icon is the custom `TmRollIcon`.
-5. **Production** — **Ordres de fabrication** (`/production/of`, implemented — see "Production › Ordres de fabrication" below), **Planning** (`/production/planning`, implemented — see "Production › Planning" below), **Visitage** (`/production/visitage`, implemented — see "Production › Visitage" below), **Prime** (`/production/prime`, implemented — see "Production › Prime" below), **TRS** (`/production/trs`, implemented — see "Production › TRS" below)
+5. **Production** — **Bilan bonnetiers** (`/production/bilan-bonnetiers`, Vincent seul — see below), **Ordres de fabrication** (`/production/of`, implemented — see "Production › Ordres de fabrication" below), **Planning** (`/production/planning`, implemented — see "Production › Planning" below), **Visitage** (`/production/visitage`, implemented — see "Production › Visitage" below), **Prime** (`/production/prime`, implemented — see "Production › Prime" below), **TRS** (`/production/trs`, implemented — see "Production › TRS" below)
 6. **Atelier** — **Maintenance** (`/atelier/maintenance`, implemented — see "Atelier › Maintenance" below), Bonnetier, **Planning** (`/atelier/planning`, implemented — weekly bonnetier grid over `planning_bonnetier` + desiderata dialog + Tricobot « Faire le planning »; API route `ETM/apps/api/src/routes/planning-atelier.ts`; dossier `claude_doc/atelier-planning.md`)
 7. **Qualité** — Défauts récents, **Retour client** (`/qualite/retour-client`, implemented — the menu’s index redirect, see "Qualité › Retour client" below), Analyse
 8. **Rapports** — **Finance** (`/rapports/finance`, implemented — the menu's only screen, shared verbatim with ETM; see "Rapports › Finance" below). The Production / Lots de fils / État stock fil / Analyse placeholders were removed with it.
@@ -614,6 +615,16 @@ recherche, onglets, Observations régleur).
   `components/of/FilPickers.tsx`, LIVA #1160, 2026-09-16), empilé sur `CreateOfDialog` ; les
   deux champs d'emblée, lot obligatoire en mode `lot` seulement. Ne pas réintroduire le
   panneau qui grandissait dans la carte. Dossier § « Ajouter un fil / lot ».
+
+### Production › Bilan bonnetiers (`/production/bilan-bonnetiers`, 2026-12-08)
+
+Mesures par bonnetier pour l'entretien individuel, **Vincent seul** (`view_bilan_bonnetiers`, fermé,
+toutes les routes). API `/api/bilan-bonnetiers-trm` (règles pures `lib/bilan-bonnetiers-trm.ts`), mise en
+page « Charge opérationnelle » de la Console. **Dossier : `claude_doc/bilan-bonnetiers.md`.**
+
+- ⚠️ Horaires décalés : la **part prise** se juge à l'instant de chaque tâche, 1/*n* par bonnetier pointé.
+- ⚠️ Pointeuse lue par `analyserJours()` (règles de l'email), jamais une copie ; > 60 min du planning = non jugé.
+- Exclus : régleurs + Olivier (`trm_bilan_exclu`) ; objectifs **datés** (`trm_bilan_objectif`) ; pas de rouge.
 
 ### Production › Planning (`/production/planning`) — port de `FI_Planning_Commande` (LIVA #1250)
 

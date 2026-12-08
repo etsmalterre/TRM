@@ -215,6 +215,8 @@ export const mainNavigation: MainMenuItem[] = [
       { title: 'Visitage', href: '/production/visitage' },
       { title: 'Prime', href: '/production/prime' },
       { title: 'TRS', href: '/production/trs', permission: 'view_trs' },
+      // Vincent 2026-12-08: the bonnetiers' figures for the individual interview, him alone.
+      { title: 'Bilan bonnetiers', href: '/production/bilan-bonnetiers', permission: 'view_bilan_bonnetiers' },
       // LIVA #1250 — the commande lines on the métiers' timeline (FI_Planning_Commande).
       { title: 'Planning', href: '/production/planning' },
     ],
@@ -323,6 +325,7 @@ export const routeTitles: Record<string, string> = {
   '/production/visitage': 'Visitage',
   '/production/prime': 'Prime',
   '/production/trs': 'TRS',
+  '/production/bilan-bonnetiers': 'Bilan bonnetiers',
   // Atelier
   '/atelier': 'Atelier',
   '/atelier/maintenance': 'Maintenance',

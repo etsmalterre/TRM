@@ -103,6 +103,7 @@ import { ProductionPrime } from '@/pages/ProductionPrime'
 // of the workshop over `/trs/equipe` on the MPS API. Behind `view_trs` — the
 // page renders its own « Accès restreint » state, the API refuses too.
 import { ProductionTrs } from '@/pages/ProductionTrs'
+import { ProductionBilanBonnetiers } from '@/pages/ProductionBilanBonnetiers'
 import { ProductionPlanning } from '@/pages/ProductionPlanning'
 
 // Atelier
@@ -184,6 +185,7 @@ export const router = createBrowserRouter([
       { path: 'production/visitage', element: <ProductionVisitage /> },
       { path: 'production/prime', element: <ProductionPrime /> },
       { path: 'production/trs', element: <ProductionTrs /> },
+      { path: 'production/bilan-bonnetiers', element: <ProductionBilanBonnetiers /> },
 
       // Atelier
       { path: 'atelier', element: <Navigate to="/atelier/maintenance" replace /> },
