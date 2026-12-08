@@ -314,13 +314,16 @@ function graduations(n: number, largeur: number): number[] {
 
 /** The value axis. A percentage writes its sign on every tick: a bare « 150 »
  *  read as a count (Bilan bonnetiers, Vincent 2026-12-08). */
+/** Units short enough to write on every tick (a percentage, minutes). */
+const AXE_SUFFIXE: Record<string, string> = { '%': ' %', min: ' min' }
+
 function Grille({ ticks, y, largeur, unite }: { ticks: number[]; y: (v: number) => number; largeur: number; unite: string }) {
   return (
     <g>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={PAD.left} x2={largeur - PAD.right} y1={y(t)} y2={y(t)} stroke={ENCRE_GRILLE} strokeWidth={1} />
-          <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{fmtNum(t)}{unite === '%' ? ' %' : ''}</text>
+          <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{fmtNum(t)}{AXE_SUFFIXE[unite] ?? ''}</text>
         </g>
       ))}
     </g>
@@ -447,7 +450,7 @@ function echelleEntre(min: number, max: number): { lo: number; hi: number; ticks
   const lo = Math.floor(min / pas) * pas
   const hi = Math.max(lo + pas, Math.ceil(max / pas) * pas)
   const ticks: number[] = []
-  for (let v = lo; v <= hi + pas / 2; v += pas) ticks.push(Math.round(v))
+  for (let v = lo; v <= hi + pas / 2; v += pas) ticks.push(Math.round(v * 1000) / 1000)
   return { lo, hi, ticks }
 }
 

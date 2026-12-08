@@ -49,7 +49,8 @@ export const AIDES: Record<Indicateur, string> = {
   defauts: 'Défauts notés au métier, sur ceux qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
   visitages:
     'Pièces visitées ou pesées, sur celles qui lui revenaient au prorata des bonnetiers pointés. Olivier et les régleurs font la plupart des visites : elles ne comptent pour personne.',
-  pauses: 'Les jours dont les pauses font 20 min à 5 min près, sur ses jours pointés (règles du rapport de pointage).',
+  pauses:
+    'Les jours où sa pause est restée à 20 min ou moins. Une pause non pointée (0 min) ou de plus de 45 min (retour de pause oublié) est une erreur de pointage : elle est à vérifier et sort de la moyenne.',
   ponctualite:
     'Les jours arrivé au plus 5 min après le planning et parti au plus 10 min avant, sur ses jours au planning. Un jour à plus d’une heure du planning n’est pas jugé : le planning n’avait pas suivi un échange.',
   sans_piece_laissee:
@@ -76,13 +77,14 @@ export interface BilanBonnetier {
   presenceMin: number
   taches: Record<Tache, PartTache>
   travail: { faitMin: number; duMin: number; part: number | null }
-  pauses: { jours: number; dansLaCible: number; sansPause: number; totalMin: number; depassementMin: number }
+  /** Real pauses only (more than 0, at most 45 min); the others are `aVerifier`. */
+  pauses: { jours: number; auDela: number; moyenneMin: number | null; depassementMin: number; aVerifier: { jour: string; pauseMin: number }[] }
   ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
   piecesLaissees: { departs: number; sansPiece: number; pieces: number }
   indicateurs: Indicateurs
 }
 
-export interface MoisBilan { mois: string; du: string; au: string; bonnetiers: { id: number; indicateurs: Indicateurs }[] }
+export interface MoisBilan { mois: string; du: string; au: string; bonnetiers: { id: number; indicateurs: Indicateurs; pauseMin: number | null }[] }
 
 export interface ReponseBilan {
   du: string
@@ -197,6 +199,11 @@ export function moyenne(valeurs: readonly (number | null)[]): number | null {
   return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null
 }
 
+/** A pause in minutes, to one decimal: 20,3 min. */
+export const fmtMin = (v: number | null) => (v === null ? '—' : `${String(v).replace('.', ',')} min`)
+/** YYYYMMDD → 03/11. */
+export const jourCourt = (j: string) => `${j.slice(6, 8)}/${j.slice(4, 6)}`
+
 export const heures = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`
 
 /** The counts behind an indicator's percentage, in words. */
@@ -205,7 +212,7 @@ export function detailDe(b: BilanBonnetier, i: Indicateur): string {
     case 'travail':
       return TACHES.map((t) => `${COURTS[t]} ${b.taches[t].part === null ? '—' : Math.round(b.taches[t].part!)} %`).join(' · ')
     case 'pauses':
-      return `${b.pauses.dansLaCible} jours sur ${b.pauses.jours}`
+      return `moy. ${fmtMin(b.pauses.moyenneMin)} · ${b.pauses.jours - b.pauses.auDela} j. sur ${b.pauses.jours}`
     case 'ponctualite':
       return `${b.ponctualite.aLHeure} jours sur ${b.ponctualite.joursJuges} jugés`
     case 'sans_piece_laissee':

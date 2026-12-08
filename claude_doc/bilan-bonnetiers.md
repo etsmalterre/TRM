@@ -46,7 +46,16 @@
   2026-12-08) : ces « heures » sont des forfaits × comptes, pas du temps passé, et se liraient comme
   un temps de travail mesuré. L'écran et le PDF montrent le % global et les quatre parts par tâche ;
   le camembert compte des tâches.
-- **Pauses de 20 min** : jours dont les pauses font 20 ± 5 min. **Jours à l'heure** : arrivée
+- **Pauses** (refait le 2026-12-08, Vincent) : tous tournent autour de 19-21 min, l'ancien « 20 ± 5 min »
+  donnait 99 % à chacun et cachait qui fait 21 min tous les jours. On mesure donc **la minute** :
+  l'indicateur (celui de l'objectif) = **jours à 20 min ou moins** sur les jours à pause réelle, et
+  l'onglet Pauses classe la **pause moyenne au dixième** (jauge 15-25 min, trait à 20), courbe en minutes
+  (`MoisBilan.bonnetiers[].pauseMin`, ligne à 20). ⚠️ **Une pause de 0 (non pointée) ou de plus de
+  45 min (`PAUSE_ABERRANTE_MIN`, retour de pause oublié : 95 à 135 min sur la prod) est une erreur de
+  pointage** : listée « à vérifier » (carte de l'onglet, avec les dates), jamais dans la moyenne — sinon
+  un seul oubli fait monter un mois de 3 min. Lecture du 2026-12-08 (semestre) : Daunovan 20,3 min et
+  36 % des jours au-delà, les autres 18,8 à 19,7.
+- **Jours à l'heure** : arrivée
   ≤ planning + 5 min et départ ≥ fin − 10 min, seulement les jours au planning ; ⚠️ un jour à plus
   de **60 min** du planning n'est pas jugé (« hors planning ») : sur la prod ce sont des échanges
   d'équipe que le planning n'a jamais reçus (70 à 111 min de « retard » moyen sinon). Les jours
@@ -70,8 +79,9 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 
 - **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
   comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
-  sur un mois = la période) · table Pointeuse. Sur Pauses / À l'heure / Sans pièce, une carte de
-  barres brutes (minutes, retards, pièces) s'ajoute. Un clic sur un bonnetier ouvre sa vue.
+  sur un mois = la période) · table Pointeuse. Sur À l'heure / Sans pièce, une carte de
+  barres brutes (retards, pièces) s'ajoute ; sur Pauses, la carte « Pauses à vérifier ».
+  Le sélecteur est en deux groupes, **Production** (Travail + tâches) et **Pointeuse**. Un clic sur un bonnetier ouvre sa vue.
   ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le
   2026-12-08) : un compte brut suit la présence, pas l'effort, et son « 27 % du total » se lisait
   contre le « 107 % de sa part » du classement. Ne pas le remettre.
