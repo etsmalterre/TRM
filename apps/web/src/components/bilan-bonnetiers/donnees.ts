@@ -50,7 +50,7 @@ export const AIDES: Record<Indicateur, string> = {
   visitages:
     'Pièces visitées ou pesées, sur celles qui lui revenaient au prorata des bonnetiers pointés. Olivier et les régleurs font la plupart des visites : elles ne comptent pour personne.',
   pauses:
-    'Les jours où sa pause est restée à 20 min ou moins. Une pause non pointée (0 min) ou de plus de 45 min (retour de pause oublié) est une erreur de pointage : elle est à vérifier et sort de la moyenne.',
+    'Les jours où sa pause est restée à 20 min ou moins. Seules comptent les pauses pointées au bouton Pause : une sortie entre deux pointages (un arrangement) n’est pas une pause, et un jour sans pause pointée sort des chiffres.',
   ponctualite:
     'Les jours arrivé au plus 5 min après le planning et parti au plus 10 min avant, sur ses jours au planning. Un jour à plus d’une heure du planning n’est pas jugé : le planning n’avait pas suivi un échange.',
   sans_piece_laissee:
@@ -77,8 +77,8 @@ export interface BilanBonnetier {
   presenceMin: number
   taches: Record<Tache, PartTache>
   travail: { faitMin: number; duMin: number; part: number | null }
-  /** Real pauses only (more than 0, at most 45 min); the others are `aVerifier`. */
-  pauses: { jours: number; auDela: number; moyenneMin: number | null; depassementMin: number; aVerifier: { jour: string; pauseMin: number }[] }
+  /** Pause button only; `tranches` = under 18, 18-20, 21-22, over 22 min. */
+  pauses: { jours: number; auDela: number; moyenneMin: number | null; depassementMin: number; sansPause: number; tranches: [number, number, number, number] }
   ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
   piecesLaissees: { departs: number; sansPiece: number; pieces: number }
   indicateurs: Indicateurs
@@ -201,8 +201,6 @@ export function moyenne(valeurs: readonly (number | null)[]): number | null {
 
 /** A pause in minutes, to one decimal: 20,3 min. */
 export const fmtMin = (v: number | null) => (v === null ? '—' : `${String(v).replace('.', ',')} min`)
-/** YYYYMMDD → 03/11. */
-export const jourCourt = (j: string) => `${j.slice(6, 8)}/${j.slice(4, 6)}`
 
 export const heures = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`
 

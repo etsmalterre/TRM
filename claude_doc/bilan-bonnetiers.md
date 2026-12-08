@@ -48,13 +48,18 @@
   le camembert compte des tâches.
 - **Pauses** (refait le 2026-12-08, Vincent) : tous tournent autour de 19-21 min, l'ancien « 20 ± 5 min »
   donnait 99 % à chacun et cachait qui fait 21 min tous les jours. On mesure donc **la minute** :
-  l'indicateur (celui de l'objectif) = **jours à 20 min ou moins** sur les jours à pause réelle, et
-  l'onglet Pauses classe la **pause moyenne au dixième** (jauge 15-25 min, trait à 20), courbe en minutes
-  (`MoisBilan.bonnetiers[].pauseMin`, ligne à 20). ⚠️ **Une pause de 0 (non pointée) ou de plus de
-  45 min (`PAUSE_ABERRANTE_MIN`, retour de pause oublié : 95 à 135 min sur la prod) est une erreur de
-  pointage** : listée « à vérifier » (carte de l'onglet, avec les dates), jamais dans la moyenne — sinon
-  un seul oubli fait monter un mois de 3 min. Lecture du 2026-12-08 (semestre) : Daunovan 20,3 min et
-  36 % des jours au-delà, les autres 18,8 à 19,7.
+  l'indicateur (celui de l'objectif) = **jours à 20 min ou moins**, et l'onglet Pauses classe la **pause
+  moyenne au dixième** (jauge 15-25 min, trait à 20), courbe en minutes (`MoisBilan.bonnetiers[].pauseMin`,
+  ligne à 20), et la carte « Ses pauses, jour par jour » répartit ses jours en < 18 / 18-20 / 21-22 / > 22.
+  ⚠️ **Seul le bouton Pause compte** (`LigneRapport.pauseBoutonMin`) : l'écart entre deux lignes, que le
+  rapport du matin compte comme pause pour un salarié en équipe, est une **sortie** (arrangement : 2 h 15
+  le 12/11 pour Daunovan) ou une erreur que Laetitia corrige — jamais une pause ici, et un jour à sortie
+  sans pause pointée est **ignoré**. Un jour sans aucune pause pointée sort des chiffres, compté à part
+  (« sans pause pointée » : ni le rapport du matin ni le logiciel de pointage ne le signalent).
+  ⚠️ **Pas de fenêtre 15-25 min** (proposée, écartée le 2026-12-08) : sur 398 jours, la plus longue pause au
+  bouton fait 28 min — la dérive à voir — et les 8-13 min sont de vraies pauses ; 45 min reste un simple
+  garde-fou (`PAUSE_ABERRANTE_MIN`, jamais atteint au bouton). Lecture du 2026-12-08 (semestre) :
+  Daunovan 20,3 min et 36 % des jours au-delà, les autres 18,8 à 19,7.
 - **Jours à l'heure** : arrivée
   ≤ planning + 5 min et départ ≥ fin − 10 min, seulement les jours au planning ; ⚠️ un jour à plus
   de **60 min** du planning n'est pas jugé (« hors planning ») : sur la prod ce sont des échanges
@@ -80,7 +85,7 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 - **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
   comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
   sur un mois = la période) · table Pointeuse. Sur À l'heure / Sans pièce, une carte de
-  barres brutes (retards, pièces) s'ajoute ; sur Pauses, la carte « Pauses à vérifier ».
+  barres brutes (retards, pièces) s'ajoute ; sur Pauses, la carte « Ses pauses, jour par jour ».
   Le sélecteur est en deux groupes, **Production** (Travail + tâches) et **Pointeuse**. Un clic sur un bonnetier ouvre sa vue.
   ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le
   2026-12-08) : un compte brut suit la présence, pas l'effort, et son « 27 % du total » se lisait

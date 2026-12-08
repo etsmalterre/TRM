@@ -26,7 +26,7 @@ import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   AIDES, AVEC_OBJECTIF, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
-  aujourdhuiParis, choixDe, dateFr, detailDe, estJour, fmtMin, heures, jourCourt, moisCourt, moisLong, moyenne, nomsCourts, useBilan,
+  aujourdhuiParis, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
@@ -316,35 +316,41 @@ function JaugeMinutes({ valeur, couleur }: { valeur: number | null; couleur?: st
   )
 }
 
-/** The days whose pause is a clocking slip, to correct in Pointage. */
-function PausesAVerifier({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<number, string>; onVoir: (id: number) => void }) {
-  const lignes = data.bonnetiers.filter((b) => b.pauses.aVerifier.length)
-  const total = lignes.reduce((n, b) => n + b.pauses.aVerifier.length, 0)
+/** Each bonnetier's days by pause length, light to dark as it grows: who
+ *  sits at 21 min day after day shows as a dark end, not as an average. */
+const TRANCHES = [
+  { libelle: 'moins de 18 min', classe: 'bg-zinc-300' },
+  { libelle: '18 à 20 min', classe: 'bg-blue-200' },
+  { libelle: '21 à 22 min', classe: 'bg-blue-400' },
+  { libelle: 'plus de 22 min', classe: 'bg-primary' },
+] as const
+
+function RepartitionPauses({ rang, noms, onVoir }: { rang: BilanBonnetier[]; noms: Map<number, string>; onVoir: (id: number) => void }) {
   return (
-    <Widget
-      titre="Pauses à vérifier" resume={total ? `${total} jours` : undefined}
-      detail="Une pause non pointée (0 min) ou de plus de 45 min : un oubli de pointage, sans doute un retour de pause. Ces jours sortent de la moyenne ; à corriger dans Pointage › Horaires."
-    >
-      {!lignes.length ? (
-        <p className="text-xs text-muted-foreground">Aucune sur la période.</p>
-      ) : (
-        <ul className="max-h-[17rem] space-y-2.5 overflow-auto scrollbar-transparent">
-          {lignes.map((b) => (
+    <Widget titre="Ses pauses, jour par jour" detail="La part de ses jours dans chaque tranche de durée, pauses pointées au bouton seulement. Les jours sans pause pointée n’y sont pas.">
+      <ul className="space-y-3">
+        {rang.map((b) => {
+          const n = b.pauses.jours
+          return (
             <li key={b.id}>
-              <button type="button" onClick={() => onVoir(b.id)} className="cursor-pointer text-sm font-medium hover:underline" title="Cliquer pour voir son bilan">
-                {noms.get(b.id)} <span className="text-xs font-normal text-muted-foreground">· {b.pauses.aVerifier.length}</span>
+              <button type="button" onClick={() => onVoir(b.id)} className="w-full cursor-pointer text-left" title="Cliquer pour voir son bilan">
+                <span className="flex items-baseline justify-between text-xs">
+                  <span className="font-medium text-foreground">{noms.get(b.id)}</span>
+                  <span className="tabular-nums text-muted-foreground">{n} jours{b.pauses.sansPause > 0 && ` · ${b.pauses.sansPause} sans pause`}</span>
+                </span>
+                <span className="mt-1 flex h-3 overflow-hidden rounded-full bg-muted">
+                  {n > 0 && b.pauses.tranches.map((k, t) => k > 0 && (
+                    <span key={t} className={TRANCHES[t].classe} style={{ width: `${(k / n) * 100}%` }} title={`${TRANCHES[t].libelle} : ${k} jours (${Math.round((k / n) * 100)} %)`} />
+                  ))}
+                </span>
               </button>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {b.pauses.aVerifier.map((x) => (
-                  <span key={x.jour} className="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
-                    {jourCourt(x.jour)} · {x.pauseMin ? `${x.pauseMin} min` : 'non pointée'}
-                  </span>
-                ))}
-              </div>
             </li>
-          ))}
-        </ul>
-      )}
+          )
+        })}
+      </ul>
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        {TRANCHES.map((t) => <span key={t.libelle} className="flex items-center gap-1.5"><span className={cn('h-2.5 w-2.5 rounded-sm', t.classe)} />{t.libelle}</span>)}
+      </div>
     </Widget>
   )
 }
@@ -412,7 +418,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
                 {pause && (
                   <span>
                     {pctAuDela(b) === null ? 'Aucune pause mesurée' : `${pctAuDela(b)} % des jours au-delà de 20 min`}
-                    {b.pauses.aVerifier.length > 0 && ` · ${b.pauses.aVerifier.length} à vérifier`}
+                    {b.pauses.sansPause > 0 && ` · ${b.pauses.sansPause} ${b.pauses.sansPause > 1 ? 'jours' : 'jour'} sans pause pointée`}
                   </span>
                 )}
                 {!pause && indicateur !== 'travail' && <span>{detailDe(b, indicateur)}</span>}
@@ -437,12 +443,12 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
           read against the ranking's « 107 % » of his share (Vincent
           2026-12-08). The time clock takes its place. */}
       {tache ? <Pointeuse data={data} noms={noms} onVoir={onVoir} />
-        : pause ? <PausesAVerifier data={data} noms={noms} onVoir={onVoir} />
+        : pause ? <RepartitionPauses rang={rang} noms={noms} onVoir={onVoir} />
         : <Repartition data={data} indicateur={indicateur} noms={noms} onVoir={onVoir} />}
 
       <CarteGraphique
         titre={pause ? 'Pause moyenne mois par mois' : `${LIBELLES[indicateur]} mois par mois`}
-        detail={pause ? 'La pause moyenne de chaque mois, en minutes, pauses à vérifier exclues. Cliquer sur un mois pour en faire la période.' : 'Cliquer sur un mois pour en faire la période.'}
+        detail={pause ? 'La pause moyenne de chaque mois, en minutes, pauses pointées au bouton seulement. Cliquer sur un mois pour en faire la période.' : 'Cliquer sur un mois pour en faire la période.'}
         series={series} axe={axe} unite={pause ? 'min' : '%'} sansTableau largeur={tache ? 'toute' : 'deux-tiers'}
       >
         <Courbes
@@ -479,14 +485,14 @@ function Repartition({ data, indicateur, noms, onVoir }: {
 /** The time clock side by side: one row per bonnetier, the counts behind the two rates. */
 function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<number, string>; onVoir: (id: number) => void }) {
   return (
-    <Widget titre="Pointeuse" detail="Les mêmes règles que le rapport de pointage du matin. Pause : moyenne par jour, et ce qui dépasse 20 min, cumulé, pauses à vérifier exclues. Retards de plus de 5 min, départs plus de 10 min avant le planning.">
+    <Widget titre="Pointeuse" detail="Les mêmes règles que le rapport de pointage du matin. Pause : moyenne par jour, et ce qui dépasse 20 min, cumulé, pauses pointées au bouton seulement. Retards de plus de 5 min, départs plus de 10 min avant le planning.">
       <table className="w-full text-xs">
         <thead>
           <tr className="text-muted-foreground">
             <th className="pb-2 text-left font-medium">Bonnetier</th>
             <th className="pb-2 text-right font-medium">Pause / jour</th>
             <th className="pb-2 text-right font-medium" title="Le temps de pause au-delà de 20 min, jour par jour, cumulé">Au-delà</th>
-            <th className="pb-2 text-right font-medium" title="Pauses non pointées ou de plus de 45 min">À vérifier</th>
+            <th className="pb-2 text-right font-medium" title="Jours sans aucune pause pointée au bouton">Sans pause</th>
             <th className="pb-2 text-right font-medium">Retards</th>
             <th className="pb-2 text-right font-medium" title="Départs plus de 10 min avant la fin prévue">Partis tôt</th>
           </tr>
@@ -497,7 +503,7 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
               <td className="py-1.5 text-sm font-medium">{noms.get(b.id)}</td>
               <td className="py-1.5 text-right tabular-nums">{fmtMin(b.pauses.moyenneMin)}</td>
               <td className="py-1.5 text-right tabular-nums">{heures(b.pauses.depassementMin)}</td>
-              <td className="py-1.5 text-right tabular-nums">{b.pauses.aVerifier.length}</td>
+              <td className="py-1.5 text-right tabular-nums">{b.pauses.sansPause}</td>
               <td className="py-1.5 text-right tabular-nums">{b.ponctualite.retards}</td>
               <td className="py-1.5 text-right tabular-nums">{b.ponctualite.departsAnticipes}</td>
             </tr>
@@ -582,7 +588,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
             ['Pause moyenne', fmtMin(b.pauses.moyenneMin)],
             ['Jours au-delà de 20 min', `${b.pauses.auDela} sur ${b.pauses.jours}`],
             ['Pause au-delà de 20 min, cumulée', heures(b.pauses.depassementMin)],
-            ['Pauses à vérifier (hors moyenne)', fmtNum(b.pauses.aVerifier.length)],
+            ['Jours sans pause pointée', fmtNum(b.pauses.sansPause)],
             ['Retards (plus de 5 min)', b.ponctualite.retards ? `${b.ponctualite.retards} · ${Math.round(b.ponctualite.retardMin / b.ponctualite.retards)} min en moyenne` : '0'],
             ['Départs anticipés (plus de 10 min)', fmtNum(b.ponctualite.departsAnticipes)],
             ['Arrivées en avance (plus de 10 min)', fmtNum(b.ponctualite.avances)],
@@ -599,7 +605,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
 
       <CarteGraphique
         titre={pause ? 'Pause moyenne mois par mois' : `${LIBELLES[indicateur]} mois par mois`}
-        detail={pause ? 'Sa pause moyenne de chaque mois, en minutes, pauses à vérifier exclues. Cliquer sur un mois pour en faire la période.' : `${AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
+        detail={pause ? 'Sa pause moyenne de chaque mois, en minutes, pauses pointées au bouton seulement. Cliquer sur un mois pour en faire la période.' : `${AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
         series={series} axe={axe} unite={pause ? 'min' : '%'} sansTableau largeur="toute"
       >
         <Courbes
