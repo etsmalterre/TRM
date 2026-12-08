@@ -109,7 +109,7 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   en trait gris. ⚠️ **Pas de moyenne des bonnetiers** : le bilan d'un bonnetier ne dépend pas des autres.
   Plus de carte « En chiffres » ni de courbe en bas. **Peu de texte, des cases** (même jour, deuxième essai — le
   rail en retrait a été jugé « moche ») : la Part du travail est une grande case, sa barre **empilée des
-  quatre tâches dans leur couleur** (`COULEUR_TACHE`, bleus / vert / violet, jamais rouge ni ambre), trait
+  quatre tâches dans leur couleur** (`COULEUR_TACHE`, bleu / vert / violet / rose, quatre teintes bien distinctes, jamais rouge ni ambre), trait
   foncé à 100 % ; dessous, quatre petites cases (pastille de couleur, %, barre fine) ; Pointeuse = deux
   cases. Clic sur une case = sa courbe à droite (dans la couleur de la tâche) ; le détail est en info-bulle.
   Sous le nom, les jours pointés seulement (plus les heures de présence). Le PDF suit (sections, colonne « Règle », sans

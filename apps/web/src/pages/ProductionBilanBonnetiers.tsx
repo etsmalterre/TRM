@@ -529,9 +529,10 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
 // time. His figures on the left in two sections, production then time clock;
 // on the right, the one he picked, month by month.
 /** One colour per task, in the bonnetier's card: his overall bar is made of
- *  them, segment by segment, and each task tile carries its own. Blues,
- *  green and violet: no red nor amber, these are measures, not alerts. */
-const COULEUR_TACHE: Record<Tache, string> = { fins: '#2343AD', nettoyages: '#3B7DC9', defauts: '#17915B', visitages: '#7C3AED' }
+ *  them, segment by segment, and each task tile carries its own. Four hues
+ *  far apart, so a segment is told at a glance (Vincent 2026-12-08: shades of
+ *  blue were not); no red nor amber, these are measures, not alerts. */
+const COULEUR_TACHE: Record<Tache, string> = { fins: '#3B7DC9', nettoyages: '#17915B', defauts: '#7C3AED', visitages: '#D6478F' }
 
 function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   data: ReponseBilan; b: BilanBonnetier; indicateur: Indicateur; onIndicateur: (i: Indicateur) => void; onPeriode: (p: Plage) => void
@@ -592,11 +593,14 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
               </span>
             </div>
             {/* The bar is the four tasks end to end, in their colours; the dark tick is 100 %, his part. */}
-            <div className="relative mt-3 flex h-5 overflow-hidden rounded-full bg-muted">
-              {apport.map(({ t, v }) => (
-                <div key={t} className="h-full first:rounded-l-full" style={{ width: x(v), backgroundColor: COULEUR_TACHE[t] }} title={`${LIBELLES_TACHE[t]} : ${fmtNum(v)} points`} />
-              ))}
-              <div className="absolute -inset-y-0.5 w-0.5 bg-foreground/70" style={{ left: x(100) }} title="100 % : sa part" />
+            {/* The 100 % tick sits outside the clipped bar so it overhangs it, as on the tiles. */}
+            <div className="relative mt-3">
+              <div className="flex h-5 overflow-hidden rounded-full bg-muted">
+                {apport.map(({ t, v }) => (
+                  <div key={t} className="h-full" style={{ width: x(v), backgroundColor: COULEUR_TACHE[t] }} title={`${LIBELLES_TACHE[t]} : ${fmtNum(v)} points`} />
+                ))}
+              </div>
+              <div className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: x(100) }} title="100 % : sa part" />
             </div>
           </>
         ), 'p-4')}
