@@ -536,7 +536,7 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
  *  stacked from their colours read as a riddle); each task tile keeps its
  *  own hue, none blue, none red nor amber: measures, not alerts. */
 const COULEUR_POINTEUSE = '#3B7DC9'
-const COULEUR_TRAVAIL = '#3F3F46'
+const COULEUR_TRAVAIL = '#71717A'
 const COULEUR_TACHE: Record<Tache, string> = { fins: '#17915B', nettoyages: '#7C3AED', defauts: '#D6478F', visitages: '#8B5A2B' }
 const couleurIndicateur = (i: Indicateur) =>
   i === 'pauses' || i === 'ponctualite' ? COULEUR_POINTEUSE : i === 'travail' ? COULEUR_TRAVAIL : COULEUR_TACHE[i as Tache]

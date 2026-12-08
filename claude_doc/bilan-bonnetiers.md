@@ -108,7 +108,7 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   moyenne, jauge 15-25 min) ; à droite la **courbe de la ligne choisie**, avec la règle (100 % / 20 min)
   en trait gris. ⚠️ **Pas de moyenne des bonnetiers** : le bilan d'un bonnetier ne dépend pas des autres.
   Plus de carte « En chiffres » ni de courbe en bas. **Peu de texte, des cases** (même jour, deuxième essai — le
-  rail en retrait a été jugé « moche ») : la Part du travail est une grande case, **une seule encre sombre**
+  rail en retrait a été jugé « moche ») : la Part du travail est une grande case, **une seule encre grise** (ardoise `#71717A`, le gris presque noir essayé avant pesait plus que le chiffre)
   (`COULEUR_TRAVAIL` ; la barre empilée des quatre couleurs essayée le même jour ne se lisait pas), trait
   foncé à 100 % qui dépasse ; dessous, quatre petites cases **chacune sa couleur** (`COULEUR_TACHE` : vert,
   violet, rose, brun — jamais bleu, rouge ni ambre), pastille, %, barre fine. ⚠️ **Le bleu est réservé à la
