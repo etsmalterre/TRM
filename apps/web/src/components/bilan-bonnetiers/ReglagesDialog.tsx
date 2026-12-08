@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { apiFetch } from '@/lib/api'
-import { AIDES, BASE, INDICATEURS, LIBELLES, useReglages, type Indicateur } from './donnees'
+import { AIDES, AVEC_OBJECTIF, BASE, LIBELLES, useReglages } from './donnees'
 
-type Saisie = Record<Indicateur, string>
+type AvecObjectif = (typeof AVEC_OBJECTIF)[number]
+type Saisie = Record<AvecObjectif, string>
 
 export function ReglagesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data, isLoading } = useReglages(open)
@@ -22,7 +23,7 @@ export function ReglagesDialog({ open, onClose }: { open: boolean; onClose: () =
   // The form starts from what is in force, each time the dialog opens.
   useEffect(() => {
     if (!open || !data) return
-    setSaisie(Object.fromEntries(INDICATEURS.map((i) => [i, data.objectifs[i] === null ? '' : String(data.objectifs[i]).replace('.', ',')])) as Saisie)
+    setSaisie(Object.fromEntries(AVEC_OBJECTIF.map((i) => [i, data.objectifs[i] === null ? '' : String(data.objectifs[i]).replace('.', ',')])) as Saisie)
     setSuivis(new Set(data.bonnetiers.filter((b) => b.suivi).map((b) => b.id)))
     setErreur(null)
   }, [open, data])
@@ -38,8 +39,8 @@ export function ReglagesDialog({ open, onClose }: { open: boolean; onClose: () =
 
   const valider = () => {
     if (!saisie || !data) return
-    const objectifs: Partial<Record<Indicateur, number | null>> = {}
-    for (const i of INDICATEURS) {
+    const objectifs: Partial<Record<AvecObjectif, number | null>> = {}
+    for (const i of AVEC_OBJECTIF) {
       const t = saisie[i].trim().replace(',', '.')
       if (t === '') { objectifs[i] = null; continue }
       const v = Number(t)
@@ -68,10 +69,10 @@ export function ReglagesDialog({ open, onClose }: { open: boolean; onClose: () =
           <div className="mt-4 space-y-5">
             <div>
               <p className="text-xs text-muted-foreground mb-2">
-                En pourcentage, laissé vide sans objectif. Ils valent à partir d’aujourd’hui : un bilan passé garde les siens.
+                Les mesures de la pointeuse, en pourcentage, laissé vide sans objectif. Les tâches n’en ont pas : leur objectif est que chacun fasse sa part, 100 %. Un objectif vaut à partir d’aujourd’hui : un bilan passé garde les siens.
               </p>
               <div className="grid grid-cols-[1fr_6rem] items-center gap-x-3 gap-y-1.5">
-                {INDICATEURS.map((i) => (
+                {AVEC_OBJECTIF.map((i) => (
                   <label key={i} className="contents">
                     <span className="text-sm" title={AIDES[i]}>{LIBELLES[i]}</span>
                     <span className="relative">

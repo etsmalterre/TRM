@@ -55,9 +55,12 @@
   les 24 h et pas encore visitées sont « laissées » ; partagées entre ceux partis dans les 15
   dernières minutes. ⚠️ Olivier fait ~88 % des visites et part à 17 h 30 : ce taux est bas pour
   tout le monde, c'est une mesure, pas un défaut d'un bonnetier.
-- **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime) : un enregistrement
-  vaut à partir du jour même ; une période prend ceux en vigueur à sa **dernière** date ; deux
-  enregistrements le même jour se remplacent ; `valeur NULL` = plus d'objectif.
+- **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime), ⚠️ **seulement pour les
+  trois mesures de la pointeuse** (`AVEC_OBJECTIF` : pauses, ponctualité, sans pièce laissée ; Vincent
+  2026-12-08). Les parts de tâches n'en ont pas : elles se compensent (moyenne = 100 % par
+  construction), leur objectif est toujours « sa part », 100 %, et l'écart se lit contre 100. Les vieilles
+  lignes de tâches restent dans la table, jamais lues. Un enregistrement vaut à partir du jour même ; une
+  période prend ceux en vigueur à sa **dernière** date ; `valeur NULL` = plus d'objectif.
 
 ## L'écran
 

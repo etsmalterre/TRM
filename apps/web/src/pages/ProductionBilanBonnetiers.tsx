@@ -252,12 +252,13 @@ function Jauge({ valeur, objectif, equipe, part, couleur = PALETTE[0] }: {
   )
 }
 
-function LegendeJauge({ part, objectif, equipe }: { part: boolean; objectif: boolean; equipe?: boolean }) {
+/** `aide`: an objective can be set here, so say how when none is. */
+function LegendeJauge({ part, objectif, aide, equipe }: { part: boolean; objectif: boolean; aide: boolean; equipe?: boolean }) {
   return (
     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
       {part && <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-zinc-400" />100 % = sa part</span>}
       {objectif ? <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 rounded bg-foreground" />objectif</span>
-        : <span>Pas encore d’objectif : bouton « Objectifs ».</span>}
+        : aide && <span>Pas encore d’objectif : bouton « Objectifs ».</span>}
       {equipe && <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-zinc-500" />moyenne des bonnetiers</span>}
     </div>
   )
@@ -331,7 +332,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
             </li>
           ))}
         </ul>
-        <LegendeJauge part={part} objectif={objectif !== null} />
+        <LegendeJauge part={part} objectif={objectif !== null} aide={!part} />
       </Widget>
 
       {/* A task tab has no third chart of its own: a count of who did what
@@ -455,14 +456,16 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
                 <Jauge valeur={v} objectif={o} equipe={equipe} part={estPart(i)} couleur={teinte} />
                 <span className="text-right text-sm font-semibold tabular-nums">{fmtPct(v)}</span>
                 <span className="text-right text-xs tabular-nums text-muted-foreground">
-                  {o === null ? 'sans objectif' : v === null ? `obj. ${fmtPct(o)}` : `${v - o >= 0 ? '+' : ''}${fmtNum(v - o)} pts`}
+                  {/* Read against his part (100 %) for a task, against the objective for a time-clock rate. */}
+                  {estPart(i) ? (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
+                    : o === null ? 'sans objectif' : v === null ? `obj. ${fmtPct(o)}` : `${v - o >= 0 ? '+' : ''}${fmtNum(v - o)} pts`}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{detailDe(b, i)}</span>
               </li>
             )
           })}
         </ul>
-        <LegendeJauge part objectif={INDICATEURS.some((i) => data.objectifs[i] !== null)} equipe />
+        <LegendeJauge part objectif={INDICATEURS.some((i) => data.objectifs[i] !== null)} aide equipe />
       </Widget>
 
       <Widget titre="En chiffres" detail="Les comptes derrière les pourcentages, sur la période.">

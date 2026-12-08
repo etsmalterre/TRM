@@ -36,6 +36,10 @@ export const COURTS: Record<Indicateur, string> = {
   sans_piece_laissee: 'Sans pièce',
 }
 
+/** The indicators that take an objective (the API's AVEC_OBJECTIF, Vincent
+ *  2026-12-08): a task share's objective is always his part, 100 %. */
+export const AVEC_OBJECTIF = ['pauses', 'ponctualite', 'sans_piece_laissee'] as const satisfies readonly Indicateur[]
+
 /** What each indicator measures, for the « i » and the rows. */
 export const AIDES: Record<Indicateur, string> = {
   travail:
