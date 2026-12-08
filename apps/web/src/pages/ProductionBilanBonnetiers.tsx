@@ -15,7 +15,7 @@
 //
 // Figures: MPS API /api/bilan-bonnetiers-trm (ETM apps/api
 // lib/bilan-bonnetiers-trm.ts), behind `view_bilan_bonnetiers`.
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CalendarRange, Loader2, Lock, Printer, Target, User, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -25,7 +25,7 @@ import { API_URL } from '@/lib/api'
 import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
-  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
+  AIDES, AVEC_OBJECTIF, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
   aujourdhuiParis, choixDe, dateFr, detailDe, estJour, heures, moisCourt, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
@@ -186,6 +186,13 @@ function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPr
   )
 }
 
+/** The switch in two groups: what the bonnetier did on the métiers, then what
+ *  the time clock says. Every indicator sits in exactly one. */
+const GROUPES: readonly { libelle: string; indicateurs: readonly Indicateur[] }[] = [
+  { libelle: 'Production', indicateurs: ['travail', ...TACHES] },
+  { libelle: 'Pointeuse', indicateurs: AVEC_OBJECTIF },
+]
+
 /** The section's line: the indicator switch (every card follows it), then at
  *  the right what the view shows and the days it covers. */
 function LigneSection({ indicateur, onIndicateur, data, choisi, onRetour }: {
@@ -201,20 +208,28 @@ function LigneSection({ indicateur, onIndicateur, data, choisi, onRetour }: {
           <ArrowLeft className="h-3.5 w-3.5" />Tous les bonnetiers
         </button>
       )}
-      <div className="flex flex-wrap gap-0.5 rounded-md bg-white/70 p-0.5 border border-border/60" role="group" aria-label="Indicateur">
-        {INDICATEURS.map((i) => (
-          <button
-            key={i} type="button" aria-pressed={indicateur === i} title={`${LIBELLES[i]} : ${AIDES[i]}`}
-            onClick={() => onIndicateur(i)}
-            className={cn(
-              'px-2.5 py-1 text-xs rounded transition-colors cursor-pointer',
-              indicateur === i ? 'bg-primary text-primary-foreground shadow-sm font-medium' : 'text-muted-foreground hover:bg-accent/10',
-            )}
-          >
-            {COURTS[i]}
-          </button>
-        ))}
-      </div>
+      {GROUPES.map((g, k) => (
+        <Fragment key={g.libelle}>
+          {k > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-border" />}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.libelle}</span>
+            <div className="flex flex-wrap gap-0.5 rounded-md bg-white/70 p-0.5 border border-border/60" role="group" aria-label={g.libelle}>
+              {g.indicateurs.map((i) => (
+                <button
+                  key={i} type="button" aria-pressed={indicateur === i} title={`${LIBELLES[i]} : ${AIDES[i]}`}
+                  onClick={() => onIndicateur(i)}
+                  className={cn(
+                    'px-2.5 py-1 text-xs rounded transition-colors cursor-pointer',
+                    indicateur === i ? 'bg-primary text-primary-foreground shadow-sm font-medium' : 'text-muted-foreground hover:bg-accent/10',
+                  )}
+                >
+                  {COURTS[i]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Fragment>
+      ))}
       <span className="ml-auto text-xs text-muted-foreground">
         {choisi && <>{choisi.jours} jours pointés · {heures(choisi.presenceMin)} de présence · </>}
         Du {dateFr(data.du)} au {dateFr(data.au)}
