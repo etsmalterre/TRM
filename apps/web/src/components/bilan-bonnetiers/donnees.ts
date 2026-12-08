@@ -21,7 +21,7 @@ export const LIBELLES: Record<Indicateur, string> = {
   visitages: 'Pièces visitées',
   pauses: 'Pauses de 20 min',
   ponctualite: 'Jours à l’heure',
-  pieces_laissees: 'Pièces laissées par poste',
+  pieces_laissees: 'Postes à 5 pièces laissées ou plus',
 }
 
 /** The words of the indicator switch. */
@@ -42,11 +42,11 @@ export const COURTS: Record<Indicateur, string> = {
 export const AVEC_OBJECTIF = ['pauses'] as const satisfies readonly Indicateur[]
 export const avecObjectif = (i: Indicateur) => (AVEC_OBJECTIF as readonly Indicateur[]).includes(i)
 
-/** The indicator that is a count (pieces per poste), not a percentage: lower is better, no objective. */
-export const estCompte = (i: Indicateur) => i === 'pieces_laissees'
-
-/** Pieces, to one decimal: 2,5. */
-export const fmtPieces = (v: number | null) => (v === null ? '—' : String(v).replace('.', ','))
+/** The indicators read the other way: lower is better (the API's plusBasMieux). */
+export const plusBasMieux = (i: Indicateur) => i === 'pieces_laissees'
+/** A team view, not his alone (two who leave together share a poste): out of
+ *  a bonnetier's own view and his PDF (Vincent 2026-12-08). */
+export const horsBilanIndividuel = (i: Indicateur) => i === 'pieces_laissees'
 
 /** What each indicator measures, for the « i » and the rows. */
 export const AIDES: Record<Indicateur, string> = {
@@ -61,7 +61,7 @@ export const AIDES: Record<Indicateur, string> = {
     'Les jours où sa pause est restée à 20 min ou moins. Seules comptent les pauses pointées au bouton Pause : une sortie entre deux pointages (un arrangement) n’est pas une pause, et un jour sans pause pointée sort des chiffres.',
   ponctualite: 'Pas plus de 5 min de retard à l’arrivée, pas de départ plus de 5 min avant la fin du poste.',
   pieces_laissees:
-    'À chaque fin de poste, les pièces finies pendant son poste qui attendent encore le visitage quand il pointe sa sortie. Les 30 dernières minutes ne comptent pas ; deux bonnetiers qui partent ensemble se les partagent. Une estimation par recoupement, en pièces par poste : moins, c’est mieux.',
+    'La part de ses postes qui ont laissé 5 pièces ou plus à visiter à l’équipe suivante : pièces finies pendant le poste, hors ses 30 dernières minutes, pas encore visitées quand il pointe sa sortie. Un poste en laisse 3 en temps normal. Moins, c’est mieux. Deux bonnetiers qui partent ensemble ont le même poste : il compte pour les deux.',
 }
 
 export const LIBELLES_TACHE: Record<Tache, string> = {
@@ -87,8 +87,8 @@ export interface BilanBonnetier {
   /** Pause button only; `tranches` = under 18, 18-20, 21-22, over 22 min. */
   pauses: { jours: number; auDela: number; moyenneMin: number | null; soldeMin: number; sansPause: number; tranches: [number, number, number, number] }
   ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
-  /** `pieces`: his share over `postes`; `parPoste` = the indicator. */
-  piecesLaissees: { postes: number; pieces: number; parPoste: number | null }
+  /** `charges`: postes that left 5 pieces or more; `pieces`: left in all. */
+  piecesLaissees: { postes: number; charges: number; pieces: number }
   indicateurs: Indicateurs
   /** Web only: set on a day-hours salarié shown in the « À l'heure » tab (« 9 h – 18 h »). */
   horaire?: string
@@ -137,7 +137,7 @@ export function avecJournee(data: ReponseBilan): ReponseBilan {
     travail: { faitMin: 0, duMin: 0, part: null },
     pauses: { jours: 0, auDela: 0, moyenneMin: null, soldeMin: 0, sansPause: 0, tranches: [0, 0, 0, 0] },
     ponctualite: j.ponctualite,
-    piecesLaissees: { postes: 0, pieces: 0, parPoste: null },
+    piecesLaissees: { postes: 0, charges: 0, pieces: 0 },
     indicateurs: { ...SANS_INDICATEUR, ponctualite: j.aLHeure },
   }))
   return {
@@ -271,7 +271,7 @@ export function detailDe(b: BilanBonnetier, i: Indicateur): string {
     case 'ponctualite':
       return `${b.ponctualite.aLHeure} jours sur ${b.ponctualite.joursJuges} jugés`
     case 'pieces_laissees':
-      return `${fmtPieces(b.piecesLaissees.pieces)} pièces sur ${b.piecesLaissees.postes} postes`
+      return `${b.piecesLaissees.charges} postes sur ${b.piecesLaissees.postes}`
     default:
       return `${b.taches[i].fait} pour ${String(b.taches[i].du).replace('.', ',')} dues`
   }

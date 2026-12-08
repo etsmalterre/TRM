@@ -26,7 +26,7 @@ import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
-  aujourdhuiParis, avecJournee, avecObjectif, choixDe, estCompte, fmtPieces, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
+  aujourdhuiParis, avecJournee, avecObjectif, choixDe, horsBilanIndividuel, plusBasMieux, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
@@ -54,10 +54,6 @@ function useHauteurGraphiques(): number {
 /** The task indicators are a share of the work: 100 = his part, and above. */
 const estPart = (i: Indicateur) => i === 'travail' || (TACHES as readonly string[]).includes(i)
 const fmtPct = (v: number | null) => (v === null ? '—' : `${fmtNum(v)} %`)
-/** A percentage, or the pieces left per poste. */
-const fmtVal = (i: Indicateur, v: number | null) => (estCompte(i) ? fmtPieces(v) : fmtPct(v))
-/** The pieces-left bar's scale: at least 5 pieces, else the highest. */
-const maxCompte = (v: (number | null)[]) => Math.max(5, ...v.filter((x): x is number => x !== null).map(Math.ceil))
 
 export function ProductionBilanBonnetiers() {
   const peutVoir = useHasPermission('view_bilan_bonnetiers')
@@ -74,9 +70,11 @@ export function ProductionBilanBonnetiers() {
     f(p)
     return p
   }, { replace: true })
-  const indicateur: Indicateur = INDICATEURS.find((i) => i === params.get('ind')) ?? 'travail'
   const idChoisi = Number(params.get('b')) || 0
   const choisi = data?.bonnetiers.find((b) => b.id === idChoisi) ?? null
+  const demande: Indicateur = INDICATEURS.find((i) => i === params.get('ind')) ?? 'travail'
+  // A team-only tab has no place in one bonnetier's view: his opens on Travail.
+  const indicateur: Indicateur = choisi && horsBilanIndividuel(demande) ? 'travail' : demande
   const voir = (id: number | null) => changer((p) => (id ? p.set('b', String(id)) : p.delete('b')))
   const periode = (plage: Plage) => changer((p) => { p.set('du', plage.du); p.set('au', plage.au); p.delete('p') })
 
@@ -216,7 +214,7 @@ function LigneSection({ indicateur, onIndicateur, data, choisi, onRetour }: {
           <ArrowLeft className="h-3.5 w-3.5" />Tous les bonnetiers
         </button>
       )}
-      {GROUPES.map((g, k) => (
+      {GROUPES.map((g) => ({ ...g, indicateurs: g.indicateurs.filter((i) => !choisi || !horsBilanIndividuel(i)) })).map((g, k) => (
         <Fragment key={g.libelle}>
           {k > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-border" />}
           <div className="flex items-center gap-2">
@@ -256,13 +254,11 @@ function couleurs(b: readonly BilanBonnetier[]): Map<number, string> {
 /** A result against 0-150 % (a share) or 0-100 % (a rate): the bar, a grey
  *  tick at 100 % for a share, the objective as a dark tick, the team's
  *  average as a small ring. */
-function Jauge({ valeur, objectif, equipe, part, couleur = PALETTE[0], compte }: {
+function Jauge({ valeur, objectif, equipe, part, couleur = PALETTE[0] }: {
   valeur: number | null; objectif: number | null; equipe?: number | null; part: boolean; couleur?: string
-  /** A count (pieces per poste) on 0-`compte` instead of a percentage. */
-  compte?: number
 }) {
-  const max = compte ?? (part ? 150 : 100)
-  const fmt = compte ? fmtPieces : fmtPct
+  const max = part ? 150 : 100
+  const fmt = fmtPct
   const x = (v: number) => `${(Math.min(Math.max(v, 0), max) / max) * 100}%`
   return (
     <div className="relative h-2.5 rounded-full bg-muted">
@@ -377,8 +373,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
   const part = estPart(indicateur)
   const tache = part
   const pause = indicateur === 'pauses'
-  const compte = estCompte(indicateur)
-  const echelle = compte ? maxCompte(data.bonnetiers.map((b) => b.indicateurs[indicateur])) : undefined
+  const compte = plusBasMieux(indicateur)
   const equipe = moyenne(data.bonnetiers.map((b) => b.indicateurs[indicateur]))
   const equipeMin = un(moyenne(data.bonnetiers.map((b) => b.pauses.moyenneMin)))
   // Pauses and pieces left: the lowest first; everything else: the highest first.
@@ -406,7 +401,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         detail={pause ? `Sa pause moyenne par jour, à la minute près, de la plus courte à la plus longue. ${AIDES.pauses}` : AIDES[indicateur]}
         resume={pause
           ? (equipeMin !== null ? `Moyenne ${fmtMin(equipeMin)}${objectif !== null ? ` · objectif ${fmtPct(objectif)} des jours à 20 min ou moins` : ''}` : undefined)
-          : equipe !== null ? `Moyenne ${fmtVal(indicateur, compte ? un(equipe) : equipe)}${compte ? ' pièces par poste' : ''}${objectif !== null ? ` · objectif ${fmtPct(objectif)}` : ''}` : undefined}
+          : equipe !== null ? `Moyenne ${fmtPct(equipe)}${objectif !== null ? ` · objectif ${fmtPct(objectif)}` : ''}` : undefined}
       >
         <ul className="divide-y divide-border/50">
           {rang.map((b) => (
@@ -424,8 +419,8 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
                 </span>
                 {pause
                   ? <JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teintes.get(b.id)} />
-                  : <Jauge valeur={b.indicateurs[indicateur]} objectif={objectif} part={part} couleur={teintes.get(b.id)} compte={echelle} />}
-                <span className="text-right text-sm font-semibold tabular-nums">{pause ? fmtMin(b.pauses.moyenneMin) : fmtVal(indicateur, b.indicateurs[indicateur])}</span>
+                  : <Jauge valeur={b.indicateurs[indicateur]} objectif={objectif} part={part} couleur={teintes.get(b.id)} />}
+                <span className="text-right text-sm font-semibold tabular-nums">{pause ? fmtMin(b.pauses.moyenneMin) : fmtPct(b.indicateurs[indicateur])}</span>
               </div>
               {/* Under the bar: the counts behind it, and for the overall part each task's own. */}
               <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[calc(min(9rem,30%)+0.75rem)] text-xs text-muted-foreground">
@@ -463,10 +458,10 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
       <CarteGraphique
         titre={pause ? 'Pause moyenne mois par mois' : `${LIBELLES[indicateur]} mois par mois`}
         detail={pause ? 'La pause moyenne de chaque mois, en minutes, pauses pointées au bouton seulement. Cliquer sur un mois pour en faire la période.' : 'Cliquer sur un mois pour en faire la période.'}
-        series={series} axe={axe} unite={pause ? 'min' : compte ? 'pièces' : '%'} sansTableau largeur={tache || compte ? 'toute' : 'deux-tiers'}
+        series={series} axe={axe} unite={pause ? 'min' : '%'} sansTableau largeur={tache || compte ? 'toute' : 'deux-tiers'}
       >
         <Courbes
-          titre={pause ? 'Pause moyenne' : LIBELLES[indicateur]} series={series} axe={axe} unite={pause ? 'min' : compte ? 'pièces' : '%'} ajuste astuce="Cliquer pour voir ce mois"
+          titre={pause ? 'Pause moyenne' : LIBELLES[indicateur]} series={series} axe={axe} unite={pause ? 'min' : '%'} ajuste astuce="Cliquer pour voir ce mois"
           onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
         />
       </CarteGraphique>
@@ -485,7 +480,7 @@ function Repartition({ data, indicateur, noms, onVoir }: {
   const [titre, unite, valeur, detail]: [string, string, (b: BilanBonnetier) => number, string] =
     indicateur === 'ponctualite'
         ? ['Retards de plus de 5 min', 'retards', (b) => b.ponctualite.retards, 'Les jours arrivé plus de 5 min après le début de son poste (son planning, ou son horaire de journée).']
-        : ['Pièces laissées, au total', 'pièces', (b) => b.piecesLaissees.pieces, 'Le total sur la période, sa part quand ils partent à deux. Il suit le nombre de postes : le classement se lit par poste.']
+        : ['Postes à 5 pièces laissées ou plus', 'postes', (b) => b.piecesLaissees.charges, 'Le nombre de ces postes sur la période. Il suit le nombre de postes travaillés : le classement, lui, se lit en part de ses postes.']
   return (
     <Widget titre={titre} detail={detail}>
       <BarresClassees
@@ -537,7 +532,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   const axe = axeMois(data)
   const objectif = data.objectifs[indicateur]
   const pause = indicateur === 'pauses'
-  const unite = pause ? 'min' : estCompte(indicateur) ? 'pièces' : '%'
+  const unite = pause ? 'min' : '%'
   const series: Serie[] = pause
     ? [
         { cle: 'lui', nom: b.prenom, couleur: teinte, valeurs: pauseMois(data, b.id) },
@@ -549,12 +544,13 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
         { cle: 'equipe', nom: 'Moyenne des bonnetiers', couleur: '#71717A', valeurs: data.mois.map((m) => moyenne(m.bonnetiers.map((x) => x.indicateurs[indicateur]))), discret: true },
         ...(objectif !== null ? [{ cle: 'objectif', nom: 'Objectif', couleur: GRIS, valeurs: data.mois.map(() => objectif), discret: true }] : []),
       ]
-  const atteints = INDICATEURS.filter((i) => data.objectifs[i] !== null && b.indicateurs[i] !== null)
+  const indicateurs = INDICATEURS.filter((i) => !horsBilanIndividuel(i))
+  const atteints = indicateurs.filter((i) => data.objectifs[i] !== null && b.indicateurs[i] !== null)
   return (
     <div className="grid gap-4 xl:grid-cols-6">
       <Widget
         titre={`Le bilan de ${b.prenom}`} largeur="deux-tiers"
-        detail="Chaque indicateur en pourcentage (les pièces laissées en pièces par poste), face à l’objectif et à la moyenne des bonnetiers. Cliquer sur une ligne pour suivre cet indicateur mois par mois."
+        detail="Chaque indicateur en pourcentage, face à l’objectif et à la moyenne des bonnetiers. Cliquer sur une ligne pour suivre cet indicateur mois par mois."
         resume={atteints.length ? `${atteints.filter((i) => b.indicateurs[i]! >= data.objectifs[i]!).length} objectifs atteints sur ${atteints.length}` : undefined}
       >
         <div className="flex items-center gap-3 mb-3">
@@ -565,7 +561,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
           </div>
         </div>
         <ul className="space-y-0.5">
-          {INDICATEURS.map((i) => {
+          {indicateurs.map((i) => {
             const o = data.objectifs[i]
             const v = b.indicateurs[i]
             const equipe = moyenne(data.bonnetiers.map((x) => x.indicateurs[i]))
@@ -581,12 +577,11 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
                 )}
               >
                 <span className="truncate text-sm font-medium">{LIBELLES[i]}</span>
-                <Jauge valeur={v} objectif={o} equipe={equipe} part={estPart(i)} couleur={teinte} compte={estCompte(i) ? maxCompte(data.bonnetiers.map((x) => x.indicateurs[i])) : undefined} />
-                <span className="text-right text-sm font-semibold tabular-nums">{fmtVal(i, v)}</span>
+                <Jauge valeur={v} objectif={o} equipe={equipe} part={estPart(i)} couleur={teinte}/>
+                <span className="text-right text-sm font-semibold tabular-nums">{fmtPct(v)}</span>
                 <span className="text-right text-xs tabular-nums text-muted-foreground">
-                  {/* Pieces left: against the team. Read against 100 % (his part, every day on time) without an objective, else against it. */}
-                  {estCompte(i) ? (equipe === null ? '' : `moy. ${fmtPieces(un(equipe))}`)
-                    : !avecObjectif(i) ? (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
+                  {/* Read against 100 % (his part, every day on time) without an objective, else against it. */}
+                  {!avecObjectif(i) ? (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
                     : o === null ? 'sans objectif' : v === null ? `obj. ${fmtPct(o)}` : `${v - o >= 0 ? '+' : ''}${fmtNum(v - o)} pts`}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{detailDe(b, i)}</span>
@@ -594,7 +589,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
             )
           })}
         </ul>
-        <LegendeJauge part objectif={INDICATEURS.some((i) => data.objectifs[i] !== null)} aide equipe />
+        <LegendeJauge part objectif={indicateurs.some((i) => data.objectifs[i] !== null)} aide equipe />
       </Widget>
 
       <Widget titre="En chiffres" detail="Les comptes derrière les pourcentages, sur la période.">
@@ -609,7 +604,6 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
             ['Départs anticipés (plus de 5 min)', fmtNum(b.ponctualite.departsAnticipes)],
             ['Arrivées en avance (plus de 10 min)', fmtNum(b.ponctualite.avances)],
             ['Jours hors planning (non jugés)', fmtNum(b.ponctualite.horsPlanning)],
-            ['Pièces laissées à l’équipe suivante', `${fmtPieces(b.piecesLaissees.pieces)} en ${b.piecesLaissees.postes} postes`],
           ] as const).map(([k, v]) => (
             <div key={k} className="flex items-baseline justify-between gap-3 py-1.5">
               <dt className="text-muted-foreground">{k}</dt>
