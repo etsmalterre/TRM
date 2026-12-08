@@ -312,13 +312,15 @@ function graduations(n: number, largeur: number): number[] {
   return out
 }
 
-function Grille({ ticks, y, largeur }: { ticks: number[]; y: (v: number) => number; largeur: number }) {
+/** The value axis. A percentage writes its sign on every tick: a bare « 150 »
+ *  read as a count (Bilan bonnetiers, Vincent 2026-12-08). */
+function Grille({ ticks, y, largeur, unite }: { ticks: number[]; y: (v: number) => number; largeur: number; unite: string }) {
   return (
     <g>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={PAD.left} x2={largeur - PAD.right} y1={y(t)} y2={y(t)} stroke={ENCRE_GRILLE} strokeWidth={1} />
-          <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{fmtNum(t)}</text>
+          <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{fmtNum(t)}{unite === '%' ? ' %' : ''}</text>
         </g>
       ))}
     </g>
@@ -415,7 +417,7 @@ export function Courbes({ titre, series, axe, unite, onSeau, astuce }: {
     >
       {w > 0 && n > 0 && (
         <svg width={w} height={HAUTEUR} role="img" aria-label={description(titre, series, axe)}>
-          <Grille ticks={echelle.ticks} y={y} largeur={w} />
+          <Grille ticks={echelle.ticks} y={y} largeur={w} unite={unite} />
           <AxeX axe={axe} x={x} largeur={w} />
           {i !== null && <line x1={x(i)} x2={x(i)} y1={PAD.top} y2={PAD.top + plotH} stroke="#A1A1AA" strokeWidth={1} />}
           {ordre.map((s) => <Trace key={s.cle} serie={s} x={x} y={y} base={PAD.top + plotH} enCours={axe.enCours} />)}
@@ -538,7 +540,7 @@ export function Colonnes({ titre, series, axe, unite, onSegment, astuce }: {
     >
       {w > 0 && n > 0 && (
         <svg width={w} height={HAUTEUR} role="img" aria-label={description(titre, series, axe)}>
-          <Grille ticks={echelle.ticks} y={y} largeur={w} />
+          <Grille ticks={echelle.ticks} y={y} largeur={w} unite={unite} />
           <AxeX axe={axe} x={x} largeur={w} />
           {/* The hovered bucket's band: the whole slot answers, not the thin column. */}
           {i !== null && <rect x={PAD.left + bande * i} y={PAD.top} width={bande} height={plotH} fill="#F4F4F5" />}

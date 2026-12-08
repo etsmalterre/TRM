@@ -35,7 +35,9 @@ import {
 } from '@/components/bilan-bonnetiers/graphiques'
 import { ReglagesDialog } from '@/components/bilan-bonnetiers/ReglagesDialog'
 
-const HORS_GRAPHIQUE = 380
+// The team view fits one screen (Vincent 2026-12-08): bar, section line,
+// the ranking row and the curves card around the chart take ~660 px.
+const HORS_GRAPHIQUE = 660
 const HAUTEUR_MAX = 520
 
 function useHauteurGraphiques(): number {
@@ -252,7 +254,7 @@ function Jauge({ valeur, objectif, equipe, part, couleur = PALETTE[0] }: {
 
 function LegendeJauge({ part, objectif, equipe }: { part: boolean; objectif: boolean; equipe?: boolean }) {
   return (
-    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
       {part && <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-zinc-400" />100 % = sa part</span>}
       {objectif ? <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 rounded bg-foreground" />objectif</span>
         : <span>Pas encore d’objectif : bouton « Objectifs ».</span>}
@@ -307,7 +309,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
               onClick={() => onVoir(b.id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVoir(b.id) } }}
               title={`${b.prenom} ${b.nom} : ${detailDe(b, indicateur)}. Cliquer pour voir son bilan.`}
-              className="group cursor-pointer rounded-md px-2 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="group cursor-pointer rounded-md px-2 py-1.5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <div className="grid grid-cols-[minmax(0,9rem)_1fr_4rem] items-center gap-3">
                 <span className="flex min-w-0 items-center gap-2">
@@ -318,7 +320,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
                 <span className="text-right text-sm font-semibold tabular-nums">{fmtPct(b.indicateurs[indicateur])}</span>
               </div>
               {/* Under the bar: the counts behind it, and for the overall part each task's own. */}
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 pl-[calc(min(9rem,30%)+0.75rem)] text-xs text-muted-foreground">
+              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[calc(min(9rem,30%)+0.75rem)] text-xs text-muted-foreground">
                 {indicateur !== 'travail' && <span>{detailDe(b, indicateur)}</span>}
                 {indicateur === 'travail' && TACHES.map((t) => (
                   <span key={t} className="tabular-nums">
@@ -339,7 +341,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
       {tache ? <Pointeuse data={data} noms={noms} onVoir={onVoir} /> : <Repartition data={data} indicateur={indicateur} noms={noms} onVoir={onVoir} />}
 
       <CarteGraphique
-        titre={`${LIBELLES[indicateur]} mois par mois`} detail="Cliquer sur un mois pour en faire la période." series={series} axe={axe} unite="%" largeur={tache ? 'toute' : 'deux-tiers'}
+        titre={`${LIBELLES[indicateur]} mois par mois`} detail="Cliquer sur un mois pour en faire la période." series={series} axe={axe} unite="%" sansTableau largeur={tache ? 'toute' : 'deux-tiers'}
       >
         <Courbes
           titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
@@ -486,7 +488,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
 
       <CarteGraphique
         titre={`${LIBELLES[indicateur]} mois par mois`} detail={`${AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
-        series={series} axe={axe} unite="%" largeur="toute"
+        series={series} axe={axe} unite="%" sansTableau largeur="toute"
       >
         <Courbes
           titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
