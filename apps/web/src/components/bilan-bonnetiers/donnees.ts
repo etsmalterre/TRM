@@ -51,8 +51,7 @@ export const AIDES: Record<Indicateur, string> = {
     'Pièces visitées ou pesées, sur celles qui lui revenaient au prorata des bonnetiers pointés. Olivier et les régleurs font la plupart des visites : elles ne comptent pour personne.',
   pauses:
     'Les jours où sa pause est restée à 20 min ou moins. Seules comptent les pauses pointées au bouton Pause : une sortie entre deux pointages (un arrangement) n’est pas une pause, et un jour sans pause pointée sort des chiffres.',
-  ponctualite:
-    'Les jours arrivé au plus 5 min après le planning et parti au plus 5 min avant, sur ses jours au planning. Un jour à plus d’une heure du planning n’est pas jugé : le planning n’avait pas suivi un échange.',
+  ponctualite: 'Arrivé au plus 5 min après le début de son poste, parti au plus 5 min avant la fin.',
   sans_piece_laissee:
     'Les fois où il est le dernier bonnetier à partir sans laisser de pièce à visiter (pièces finies dans les 24 h), sur toutes ces fois. Deux bonnetiers qui partent ensemble se partagent les pièces.',
 }
