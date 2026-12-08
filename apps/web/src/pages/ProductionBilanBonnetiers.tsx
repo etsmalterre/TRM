@@ -25,8 +25,8 @@ import { API_URL } from '@/lib/api'
 import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
-  AIDES, AVEC_OBJECTIF, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
-  aujourdhuiParis, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
+  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
+  aujourdhuiParis, avecObjectif, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
@@ -190,7 +190,7 @@ function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPr
  *  the time clock says. Every indicator sits in exactly one. */
 const GROUPES: readonly { libelle: string; indicateurs: readonly Indicateur[] }[] = [
   { libelle: 'Production', indicateurs: ['travail', ...TACHES] },
-  { libelle: 'Pointeuse', indicateurs: AVEC_OBJECTIF },
+  { libelle: 'Pointeuse', indicateurs: ['pauses', 'ponctualite', 'sans_piece_laissee'] },
 ]
 
 /** The section's line: the indicator switch (every card follows it), then at
@@ -435,7 +435,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-zinc-400" />20 min (barre de 15 à 25 min)</span>
           </div>
-        ) : <LegendeJauge part={part} objectif={objectif !== null} aide={!part} />}
+        ) : <LegendeJauge part={part} objectif={objectif !== null} aide={avecObjectif(indicateur)} />}
       </Widget>
 
       {/* A task tab has no third chart of its own: a count of who did what
@@ -569,8 +569,8 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
                 <Jauge valeur={v} objectif={o} equipe={equipe} part={estPart(i)} couleur={teinte} />
                 <span className="text-right text-sm font-semibold tabular-nums">{fmtPct(v)}</span>
                 <span className="text-right text-xs tabular-nums text-muted-foreground">
-                  {/* Read against his part (100 %) for a task, against the objective for a time-clock rate. */}
-                  {estPart(i) ? (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
+                  {/* Read against 100 % (his part, every day on time) without an objective, else against it. */}
+                  {!avecObjectif(i) ? (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
                     : o === null ? 'sans objectif' : v === null ? `obj. ${fmtPct(o)}` : `${v - o >= 0 ? '+' : ''}${fmtNum(v - o)} pts`}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{detailDe(b, i)}</span>

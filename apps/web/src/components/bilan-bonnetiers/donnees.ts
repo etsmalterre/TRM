@@ -37,8 +37,10 @@ export const COURTS: Record<Indicateur, string> = {
 }
 
 /** The indicators that take an objective (the API's AVEC_OBJECTIF, Vincent
- *  2026-12-08): a task share's objective is always his part, 100 %. */
-export const AVEC_OBJECTIF = ['pauses', 'ponctualite', 'sans_piece_laissee'] as const satisfies readonly Indicateur[]
+ *  2026-12-08). The others are read against 100 %: a task share's is his part,
+ *  punctuality's is every day on time. */
+export const AVEC_OBJECTIF = ['pauses', 'sans_piece_laissee'] as const satisfies readonly Indicateur[]
+export const avecObjectif = (i: Indicateur) => (AVEC_OBJECTIF as readonly Indicateur[]).includes(i)
 
 /** What each indicator measures, for the « i » and the rows. */
 export const AIDES: Record<Indicateur, string> = {
