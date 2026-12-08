@@ -83,9 +83,25 @@ export interface BilanBonnetier {
   ponctualite: { joursJuges: number; aLHeure: number; retards: number; retardMin: number; avances: number; departsAnticipes: number; horsPlanning: number }
   piecesLaissees: { departs: number; sansPiece: number; pieces: number }
   indicateurs: Indicateurs
+  /** Web only: set on a day-hours salarié shown in the « À l'heure » tab (« 9 h – 18 h »). */
+  horaire?: string
 }
 
-export interface MoisBilan { mois: string; du: string; au: string; bonnetiers: { id: number; indicateurs: Indicateurs; pauseMin: number | null }[] }
+/** A day-hours salarié (Nicolas, Mickaël, Olivier), on punctuality only. */
+export interface JourneeBilan {
+  id: number
+  prenom: string
+  nom: string
+  horaire: string
+  ponctualite: BilanBonnetier['ponctualite']
+  aLHeure: number | null
+}
+
+export interface MoisBilan {
+  mois: string; du: string; au: string
+  bonnetiers: { id: number; indicateurs: Indicateurs; pauseMin: number | null }[]
+  journee: { id: number; ponctualite: number | null }[]
+}
 
 export interface ReponseBilan {
   du: string
@@ -94,7 +110,37 @@ export interface ReponseBilan {
   horsBilan: Record<Tache, number>
   total: Record<Tache, number>
   mois: MoisBilan[]
+  journee: JourneeBilan[]
   objectifs: Indicateurs
+}
+
+const SANS_INDICATEUR = Object.fromEntries(INDICATEURS.map((i) => [i, null])) as Indicateurs
+
+/**
+ * The « À l'heure » tab's people: the bonnetiers, then the day-hours staff
+ * shaped as bilan lines (punctuality only, every other figure empty), in the
+ * team and in each month (Vincent 2026-12-08). Every other tab reads `data`.
+ */
+export function avecJournee(data: ReponseBilan): ReponseBilan {
+  const vide = { fait: 0, du: 0, part: null }
+  const lignes: BilanBonnetier[] = data.journee.map((j) => ({
+    id: j.id, prenom: j.prenom, nom: j.nom, horaire: j.horaire,
+    jours: 0, presenceMin: 0,
+    taches: { fins: vide, nettoyages: vide, defauts: vide, visitages: vide },
+    travail: { faitMin: 0, duMin: 0, part: null },
+    pauses: { jours: 0, auDela: 0, moyenneMin: null, soldeMin: 0, sansPause: 0, tranches: [0, 0, 0, 0] },
+    ponctualite: j.ponctualite,
+    piecesLaissees: { departs: 0, sansPiece: 0, pieces: 0 },
+    indicateurs: { ...SANS_INDICATEUR, ponctualite: j.aLHeure },
+  }))
+  return {
+    ...data,
+    bonnetiers: [...data.bonnetiers, ...lignes],
+    mois: data.mois.map((m) => ({
+      ...m,
+      bonnetiers: [...m.bonnetiers, ...m.journee.map((x) => ({ id: x.id, indicateurs: { ...SANS_INDICATEUR, ponctualite: x.ponctualite }, pauseMin: null }))],
+    })),
+  }
 }
 
 export interface Reglages {

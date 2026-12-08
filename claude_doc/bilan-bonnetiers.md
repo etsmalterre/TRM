@@ -68,6 +68,13 @@
   de **60 min** du planning n'est pas jugé (« hors planning ») : sur la prod ce sont des échanges
   d'équipe que le planning n'a jamais reçus (70 à 111 min de « retard » moyen sinon). Les jours
   viennent d'**`analyserJours()`**, le lecteur du rapport de pointage du matin : jamais une copie.
+- **Horaires de journée dans « À l'heure »** (Vincent 2026-12-08) : Nicolas, Mickaël et Olivier (les
+  `HORAIRES_FIXES` du rapport du matin) sont classés avec les bonnetiers **dans cet onglet seulement**,
+  jugés contre leur horaire avec la même règle des 5 min (`ReponseBilan.journee`, `MoisBilan.journee` ;
+  web `avecJournee()`). Une demi-journée (parti avant la reprise, arrivé après midi) n'est pas jugée. Pas
+  de bilan individuel ni de PDF pour eux (ligne non cliquable), pas de pauses (ils ont le repas, contrôlé
+  par le rapport du matin). ⚠️ Mickaël sort à 40 % sur 12 mois (9 h 06-9 h 09, 17 h 48-17 h 53) : vérifier
+  son horaire réel avant d'en parler — un arrangement se corrige dans `HORAIRES_FIXES`, pas ici.
 - **Départs sans pièce laissée** : quand le dernier bonnetier suivi part, les pièces finies dans
   les 24 h et pas encore visitées sont « laissées » ; partagées entre ceux partis dans les 15
   dernières minutes. ⚠️ Olivier fait ~88 % des visites et part à 17 h 30 : ce taux est bas pour

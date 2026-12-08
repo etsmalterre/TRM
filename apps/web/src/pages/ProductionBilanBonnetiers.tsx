@@ -26,7 +26,7 @@ import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
-  aujourdhuiParis, avecObjectif, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
+  aujourdhuiParis, avecJournee, avecObjectif, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
 import {
@@ -114,7 +114,11 @@ export function ProductionBilanBonnetiers() {
               />
               {choisi
                 ? <VueBonnetier data={data} b={choisi} indicateur={indicateur} onIndicateur={(i) => changer((p) => p.set('ind', i))} onPeriode={periode} />
-                : <VueEquipe data={data} indicateur={indicateur} onVoir={voir} onPeriode={periode} />}
+                : <VueEquipe
+                    data={indicateur === 'ponctualite' ? avecJournee(data) : data} indicateur={indicateur} onPeriode={periode}
+                    // A day-hours salarié has no bilan of his own: his row opens nothing.
+                    onVoir={(id) => { if (data.bonnetiers.some((b) => b.id === id)) voir(id) }}
+                  />}
             </section>
           )}
         </HauteurGraphiques>
@@ -388,7 +392,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
   return (
     <div className="grid gap-4 xl:grid-cols-6">
       <Widget
-        titre={pause ? 'Pause moyenne : chaque bonnetier' : `${LIBELLES[indicateur]} : chaque bonnetier`} largeur="deux-tiers"
+        titre={pause ? 'Pause moyenne : chaque bonnetier' : indicateur === 'ponctualite' ? 'Jours à l’heure : bonnetiers, régleurs et visitage' : `${LIBELLES[indicateur]} : chaque bonnetier`} largeur="deux-tiers"
         detail={pause ? `Sa pause moyenne par jour, à la minute près, de la plus courte à la plus longue. ${AIDES.pauses}` : AIDES[indicateur]}
         resume={pause
           ? (equipeMin !== null ? `Moyenne ${fmtMin(equipeMin)}${objectif !== null ? ` · objectif ${fmtPct(objectif)} des jours à 20 min ou moins` : ''}` : undefined)
@@ -397,11 +401,11 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         <ul className="divide-y divide-border/50">
           {rang.map((b) => (
             <li
-              key={b.id} role="button" tabIndex={0}
+              key={b.id} role={b.horaire ? undefined : 'button'} tabIndex={b.horaire ? undefined : 0}
               onClick={() => onVoir(b.id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVoir(b.id) } }}
-              title={`${b.prenom} ${b.nom} : ${detailDe(b, indicateur)}. Cliquer pour voir son bilan.`}
-              className="group cursor-pointer rounded-md px-2 py-1.5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-accent/50"
+              title={`${b.prenom} ${b.nom} : ${detailDe(b, indicateur)}.${b.horaire ? ` Horaire de journée, ${b.horaire}.` : ' Cliquer pour voir son bilan.'}`}
+              className={cn('group rounded-md px-2 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50', !b.horaire && 'cursor-pointer hover:bg-muted/60')}
             >
               <div className="grid grid-cols-[minmax(0,9rem)_1fr_4rem] items-center gap-3">
                 <span className="flex min-w-0 items-center gap-2">
@@ -421,7 +425,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
                     {b.pauses.sansPause > 0 && ` · ${b.pauses.sansPause} ${b.pauses.sansPause > 1 ? 'jours' : 'jour'} sans pause pointée`}
                   </span>
                 )}
-                {!pause && indicateur !== 'travail' && <span>{detailDe(b, indicateur)}</span>}
+                {!pause && indicateur !== 'travail' && <span>{detailDe(b, indicateur)}{b.horaire && ` · horaire de journée, ${b.horaire}`}</span>}
                 {indicateur === 'travail' && TACHES.map((t) => (
                   <span key={t} className="tabular-nums">
                     {LIBELLES_TACHE[t]} <span className="font-medium text-foreground">{fmtPct(b.taches[t].part)}</span>
@@ -470,7 +474,7 @@ function Repartition({ data, indicateur, noms, onVoir }: {
   const ouvrir = (cle: string) => { const id = Number(cle); if (id > 0) onVoir(id) }
   const [titre, unite, valeur, detail]: [string, string, (b: BilanBonnetier) => number, string] =
     indicateur === 'ponctualite'
-        ? ['Retards de plus de 5 min', 'retards', (b) => b.ponctualite.retards, 'Les jours arrivé plus de 5 min après son planning.']
+        ? ['Retards de plus de 5 min', 'retards', (b) => b.ponctualite.retards, 'Les jours arrivé plus de 5 min après le début de son poste (son planning, ou son horaire de journée).']
         : ['Pièces laissées à l’équipe suivante', 'pièces', (b) => b.piecesLaissees.pieces, 'Les pièces des dernières 24 h qui attendaient le visitage quand il est parti le dernier, partagées quand ils partent à deux.']
   return (
     <Widget titre={titre} detail={detail}>
@@ -498,7 +502,7 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
           </tr>
         </thead>
         <tbody className="divide-y divide-border/60">
-          {data.bonnetiers.map((b) => (
+          {data.bonnetiers.filter((b) => !b.horaire).map((b) => (
             <tr key={b.id} onClick={() => onVoir(b.id)} className="cursor-pointer transition-colors hover:bg-muted/60" title="Cliquer pour voir son bilan">
               <td className="py-1.5 text-sm font-medium">{noms.get(b.id)}</td>
               <td className="py-1.5 text-right tabular-nums">{fmtMin(b.pauses.moyenneMin)}</td>
