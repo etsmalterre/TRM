@@ -71,9 +71,18 @@ export function ProductionBilanBonnetiers() {
     return p
   }, { replace: true })
   const idChoisi = Number(params.get('b')) || 0
-  const choisi = data?.bonnetiers.find((b) => b.id === idChoisi) ?? null
+  // The bonnetiers, then the day-hours staff (Nicolas, Mickaël, Olivier) shaped
+  // as bilan lines carrying `horaire`: they can be picked too, on punctuality
+  // only (Vincent 2026-12-08).
+  const tous = useMemo(() => (data ? avecJournee(data) : null), [data])
+  const choisi = tous?.bonnetiers.find((b) => b.id === idChoisi) ?? null
   const indicateur: Indicateur = INDICATEURS.find((i) => i === params.get('ind')) ?? 'travail'
-  const voir = (id: number | null) => changer((p) => (id ? p.set('b', String(id)) : p.delete('b')))
+  const voir = (id: number | null) => changer((p) => {
+    if (!id) { p.delete('b'); return }
+    p.set('b', String(id))
+    // A day-hours salarié has only « À l'heure »: back on the team, that tab.
+    if (data?.journee.some((j) => j.id === id)) p.set('ind', 'ponctualite')
+  })
   const periode = (plage: Plage) => changer((p) => { p.set('du', plage.du); p.set('au', plage.au); p.delete('p') })
 
   if (!peutVoir) {
@@ -91,7 +100,7 @@ export function ProductionBilanBonnetiers() {
   return (
     <div className="animate-fade-in -m-4 lg:-m-6 flex-1 min-h-0 overflow-auto bg-muted/70 scrollbar-transparent">
       <Barre
-        bonnetiers={data?.bonnetiers ?? []} choisi={choisi} onVoir={voir}
+        bonnetiers={tous?.bonnetiers ?? []} choisi={choisi} onVoir={voir}
         prereglage={choix.prereglage} plage={choix.plage} aujourdhui={aujourdhui}
         onPrereglage={(cle) => changer((p) => { p.set('p', cle); p.delete('du'); p.delete('au') })}
         onDates={periode}
@@ -112,12 +121,13 @@ export function ProductionBilanBonnetiers() {
                 indicateur={indicateur} onIndicateur={(i) => changer((p) => (i === 'travail' ? p.delete('ind') : p.set('ind', i)))}
                 data={data} choisi={choisi} onRetour={() => voir(null)}
               />
-              {choisi
+              {choisi?.horaire
+                ? <VueJournee data={tous!} b={choisi} onPeriode={periode} />
+                : choisi
                 ? <VueBonnetier data={data} b={choisi} indicateur={indicateur} onIndicateur={(i) => changer((p) => p.set('ind', i))} onPeriode={periode} />
                 : <VueEquipe
-                    data={indicateur === 'ponctualite' ? avecJournee(data) : data} indicateur={indicateur} onPeriode={periode}
-                    // A day-hours salarié has no bilan of his own: his row opens nothing.
-                    onVoir={(id) => { if (data.bonnetiers.some((b) => b.id === id)) voir(id) }}
+                    data={indicateur === 'ponctualite' ? tous! : data} indicateur={indicateur} onPeriode={periode}
+                    onVoir={voir}
                   />}
             </section>
           )}
@@ -156,7 +166,11 @@ function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPr
       <Icone className="h-4 w-4 flex-shrink-0 text-accent" />
       <PopoverSelect
         size="sm" widthClass="w-[210px]" hideEmpty
-        options={[{ id: -1, primary: 'Tous les bonnetiers' }, ...bonnetiers.map((b) => ({ id: b.id, primary: `${b.prenom} ${b.nom}`.trim() }))]}
+        options={[
+          { id: -1, primary: 'Tous les bonnetiers' },
+          // The day-hours staff come last (avecJournee): their bilan is « À l'heure » alone.
+          ...bonnetiers.map((b) => ({ id: b.id, primary: `${b.prenom} ${b.nom}`.trim() })),
+        ]}
         value={choisi?.id ?? -1}
         onChange={(id) => onVoir(id > 0 ? id : null)}
       />
@@ -212,7 +226,8 @@ function LigneSection({ indicateur, onIndicateur, data, choisi, onRetour }: {
           <ArrowLeft className="h-3.5 w-3.5" />Tous les bonnetiers
         </button>
       )}
-      {GROUPES.map((g, k) => (
+      {/* A day-hours salarié has one measure: no switch. */}
+      {!choisi?.horaire && GROUPES.map((g, k) => (
         <Fragment key={g.libelle}>
           {k > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-border" />}
           <div className="flex items-center gap-2">
@@ -405,11 +420,11 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         <ul className="divide-y divide-border/50">
           {rang.map((b) => (
             <li
-              key={b.id} role={b.horaire ? undefined : 'button'} tabIndex={b.horaire ? undefined : 0}
+              key={b.id} role="button" tabIndex={0}
               onClick={() => onVoir(b.id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVoir(b.id) } }}
-              title={`${b.prenom} ${b.nom} : ${detailDe(b, indicateur)}.${b.horaire ? ` Horaire de journée, ${b.horaire}.` : ' Cliquer pour voir son bilan.'}`}
-              className={cn('group rounded-md px-2 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50', !b.horaire && 'cursor-pointer hover:bg-muted/60')}
+              title={`${b.prenom} ${b.nom} : ${detailDe(b, indicateur)}.${b.horaire ? ` Horaire de journée, ${b.horaire}.` : ''} Cliquer pour voir son bilan.`}
+              className="group cursor-pointer rounded-md px-2 py-1.5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <div className="grid grid-cols-[minmax(0,9rem)_1fr_4rem] items-center gap-3">
                 <span className="flex min-w-0 items-center gap-2">
@@ -648,6 +663,59 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
       >
         <Courbes
           titre={pause ? 'Pause moyenne' : LIBELLES[indicateur]} series={series} axe={axe} unite={unite} ajuste astuce="Cliquer pour voir ce mois"
+          onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
+        />
+      </CarteGraphique>
+    </div>
+  )
+}
+
+// ── A day-hours salarié ──────────────────────────────────
+// Nicolas, Mickaël, Olivier (Vincent 2026-12-08): no task share, no 20-min
+// pause (they have the lunch break, which the morning report checks), so
+// their bilan is their days on time against their fixed schedule, and its
+// curve month by month. `data` is avecJournee()'s: their months are there.
+
+function VueJournee({ data, b, onPeriode }: { data: ReponseBilan; b: BilanBonnetier; onPeriode: (p: Plage) => void }) {
+  const axe = axeMois(data)
+  const v = b.indicateurs.ponctualite
+  const series: Serie[] = [
+    { cle: 'lui', nom: b.prenom, couleur: COULEUR_POINTEUSE, valeurs: valeurMois(data, b.id, 'ponctualite') },
+    { cle: 'regle', nom: '100 %', couleur: GRIS, valeurs: data.mois.map(() => 100), discret: true },
+  ]
+  const n = b.ponctualite.joursJuges
+  return (
+    <div className="grid gap-4 xl:grid-cols-6">
+      <Widget titre={`Le bilan de ${b.prenom}`} largeur="moitie" detail={`Horaire de journée (${b.horaire}) : seuls les jours à l’heure le concernent. ${AIDES.ponctualite} Une demi-journée n’est pas jugée.`}>
+        <div className="flex items-center gap-3">
+          <Photo id={b.id} nom={b.prenom} grande />
+          <div className="min-w-0">
+            <p className="text-base font-semibold truncate">{b.prenom} {b.nom}</p>
+            <p className="text-xs text-muted-foreground">Horaire de journée, {b.horaire} · {n} jour{n > 1 ? 's' : ''} jugé{n > 1 ? 's' : ''}</p>
+          </div>
+        </div>
+        <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Pointeuse</p>
+        <div className="rounded-xl border border-accent bg-white p-4 shadow-sm ring-2 ring-accent/30" title={`${detailDe(b, 'ponctualite')}. ${AIDES.ponctualite}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold">Jours à l’heure</span>
+            <span className="text-3xl font-semibold tabular-nums leading-none">{fmtPct(v)}</span>
+          </div>
+          <div className="mt-3"><Jauge valeur={v} objectif={null} part={false} couleur={COULEUR_POINTEUSE} hauteur="h-5" /></div>
+          <p className="mt-2 text-xs tabular-nums text-muted-foreground">
+            {detailDe(b, 'ponctualite')}
+            {b.ponctualite.retards > 0 && ` · ${b.ponctualite.retards} retard${b.ponctualite.retards > 1 ? 's' : ''}`}
+            {b.ponctualite.departsAnticipes > 0 && ` · ${b.ponctualite.departsAnticipes} départ${b.ponctualite.departsAnticipes > 1 ? 's' : ''} avant l’heure`}
+          </p>
+        </div>
+      </Widget>
+
+      <CarteGraphique
+        titre="Jours à l’heure mois par mois"
+        detail={`${AIDES.ponctualite} Cliquer sur un mois pour en faire la période.`}
+        series={series} axe={axe} unite="%" sansTableau largeur="moitie"
+      >
+        <Courbes
+          titre="Jours à l’heure" series={series} axe={axe} unite="%" ajuste astuce="Cliquer pour voir ce mois"
           onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
         />
       </CarteGraphique>

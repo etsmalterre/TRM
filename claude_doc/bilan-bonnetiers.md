@@ -71,9 +71,12 @@
 - **Horaires de journée dans « À l'heure »** (Vincent 2026-12-08) : Nicolas, Mickaël et Olivier (les
   `HORAIRES_FIXES` du rapport du matin) sont classés avec les bonnetiers **dans cet onglet seulement**,
   jugés contre leur horaire avec la même règle des 5 min (`ReponseBilan.journee`, `MoisBilan.journee` ;
-  web `avecJournee()`). Une demi-journée (parti avant la reprise, arrivé après midi) n'est pas jugée. Pas
-  de bilan individuel ni de PDF pour eux (ligne non cliquable), pas de pauses (ils ont le repas, contrôlé
-  par le rapport du matin). ⚠️ Mickaël sort à 40 % sur 12 mois (9 h 06-9 h 09, 17 h 48-17 h 53) : vérifier
+  web `avecJournee()`). Une demi-journée (parti avant la reprise, arrivé après midi) n'est pas jugée. Pas de pauses (ils
+  ont le repas, contrôlé par le rapport du matin). **Ils se sélectionnent aussi** (Vincent 2026-12-08, le
+  soir) : en fin de liste du sélecteur et en cliquant leur ligne de « À l'heure », leur fiche
+  (`VueJournee`) ne montre **que les jours à l'heure** et leur courbe mois par mois, sans sélecteur
+  d'indicateur ; « Imprimer son bilan » sort la même chose (`FicheJournee` du PDF, `b=<id>` accepte un id
+  de `bilan.journee`). « Imprimer les bilans » (tous) reste les bonnetiers seuls. ⚠️ Mickaël sort à 40 % sur 12 mois (9 h 06-9 h 09, 17 h 48-17 h 53) : vérifier
   son horaire réel avant d'en parler — un arrangement se corrige dans `HORAIRES_FIXES`, pas ici.
 - **Pas d'indicateur « pièces laissées »** (retiré par Vincent le 2026-12-08 après trois versions : départs
   sans pièce laissée, pièces par poste, part des postes à 5 pièces ou plus). Il recoupait la pointeuse et
