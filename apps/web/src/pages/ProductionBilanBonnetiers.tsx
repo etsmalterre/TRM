@@ -344,7 +344,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
         titre={`${LIBELLES[indicateur]} mois par mois`} detail="Cliquer sur un mois pour en faire la période." series={series} axe={axe} unite="%" sansTableau largeur={tache ? 'toute' : 'deux-tiers'}
       >
         <Courbes
-          titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
+          titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" ajuste astuce="Cliquer pour voir ce mois"
           onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
         />
       </CarteGraphique>
@@ -491,7 +491,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
         series={series} axe={axe} unite="%" sansTableau largeur="toute"
       >
         <Courbes
-          titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" astuce="Cliquer pour voir ce mois"
+          titre={LIBELLES[indicateur]} series={series} axe={axe} unite="%" ajuste astuce="Cliquer pour voir ce mois"
           onSeau={(k) => onPeriode({ du: data.mois[k].du, au: data.mois[k].au })}
         />
       </CarteGraphique>

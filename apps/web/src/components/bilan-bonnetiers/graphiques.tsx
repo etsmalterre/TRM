@@ -382,8 +382,12 @@ const description = (titre: string, series: Serie[], axe: Axe) =>
 // ── Lines ─────────────────────────────────────────────────
 
 /** Change over time: one 2 px line per series, a crosshair that finds the bucket. */
-export function Courbes({ titre, series, axe, unite, onSeau, astuce }: {
+export function Courbes({ titre, series, axe, unite, onSeau, astuce, ajuste }: {
   titre: string; series: Serie[]; axe: Axe; unite: string
+  /** The value axis spans the values, not 0 → max: for figures that move
+   *  in a narrow band far from zero (a share around 100 %), where a zero
+   *  baseline flattens every line. Counts keep their zero. */
+  ajuste?: boolean
   /** A click on a bucket (or Entrée on the one read with the arrows). */
   onSeau?: (i: number) => void
   astuce?: string
@@ -392,12 +396,14 @@ export function Courbes({ titre, series, axe, unite, onSeau, astuce }: {
   const HAUTEUR = useHauteur()
   const n = axe.courts.length
   const { i, setI, clavier } = useSurvol(n)
-  const max = Math.max(1, ...series.flatMap((s) => s.valeurs.map((v) => v ?? 0)))
-  const echelle = useMemo(() => niceScale(0, max), [max])
+  const valeurs = series.flatMap((s) => s.valeurs.filter((v): v is number => v != null))
+  const max = Math.max(1, ...valeurs)
+  const min = ajuste && valeurs.length ? Math.min(...valeurs) : 0
+  const echelle = useMemo(() => echelleEntre(min, max), [min, max])
   const plotW = Math.max(1, w - PAD.left - PAD.right)
   const plotH = HAUTEUR - PAD.top - PAD.bottom
   const x = (k: number) => PAD.left + (n <= 1 ? plotW / 2 : (k / (n - 1)) * plotW)
-  const y = (v: number) => PAD.top + plotH - (v / echelle.hi) * plotH
+  const y = (v: number) => PAD.top + plotH - ((v - echelle.lo) / (echelle.hi - echelle.lo)) * plotH
   const seauA = (clientX: number, gauche: number) => Math.max(0, Math.min(n - 1, Math.round(((clientX - gauche - PAD.left) / plotW) * (n - 1))))
   // Context lines first, so the series of the story sit on top.
   const ordre = [...series].sort((a, b) => Number(!!b.discret) - Number(!!a.discret))
@@ -429,6 +435,20 @@ export function Courbes({ titre, series, axe, unite, onSeau, astuce }: {
       {i !== null && w > 0 && <Bulle series={series} axe={axe} i={i} gauche={x(i)} largeur={w} unite={unite} astuce={onSeau && astuce} />}
     </div>
   )
+}
+
+/** A nice scale from min to max. From 0 it is niceScale's; above 0 the
+ *  bounds are rounded to the step of the span, so a band of 60-120 reads
+ *  60 → 130 and not 0 → 150. */
+function echelleEntre(min: number, max: number): { lo: number; hi: number; ticks: number[] } {
+  if (min <= 0) return niceScale(0, max)
+  const base = niceScale(0, Math.max(max - min, 1))
+  const pas = base.ticks.length > 1 ? base.ticks[1] - base.ticks[0] : 1
+  const lo = Math.floor(min / pas) * pas
+  const hi = Math.max(lo + pas, Math.ceil(max / pas) * pas)
+  const ticks: number[] = []
+  for (let v = lo; v <= hi + pas / 2; v += pas) ticks.push(Math.round(v))
+  return { lo, hi, ticks }
 }
 
 /** A series' line: broken where a value is missing, its last segment faded
