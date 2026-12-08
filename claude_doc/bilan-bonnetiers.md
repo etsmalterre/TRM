@@ -125,8 +125,9 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
 - **PDF** : `GET /pdf?du&au[&b=id]`, cadre Malterre (`companyTrm`), chaque bonnetier sur une nouvelle
   feuille (tous si `b` absent). Refait le 2026-12-08 (Vincent) en deux parties : **« Le bilan de X »** = la
   carte de l'écran sur papier (Part du travail en grande case grise, quatre tâches en couleur, Pointeuse en
-  bleu ; le compte « 340 pour 386 dues » imprimé sous chaque case, faute d'info-bulle) ; puis **« Évolution
-  mois par mois »** = sept petites courbes (Travail, quatre tâches, pause, à l'heure), deux par rangée, règle
+  bleu ; **le chiffre et sa barre seuls** : ni écart, ni compte, ni sous-titre, retirés par Vincent le même
+  jour) ; puis **« Évolution mois par mois »** dans la même hiérarchie : Production = Part du travail sur
+  toute la largeur, puis les quatre tâches deux par deux ; Pointeuse = pause et à l'heure côte à côte. Règle
   en pointillés, mois courts grisés et nommés sous la grille. Le tableau mois par mois est retiré. ⚠️ Les
   couleurs sont recopiées de l'écran (`COULEUR_*`) : les changer des deux côtés. Deux pages par bonnetier.
 
