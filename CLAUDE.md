@@ -625,6 +625,7 @@ page « Charge opérationnelle » de la Console. **Dossier : `claude_doc/bilan-b
 - ⚠️ Horaires décalés : la **part prise** se juge à l'instant de chaque tâche, 1/*n* par bonnetier pointé.
 - ⚠️ Pointeuse lue par `analyserJours()` (règles de l'email), jamais une copie ; > 60 min du planning = non jugé.
 - Exclus : régleurs + Olivier (`trm_bilan_exclu`) ; objectifs **datés** (`trm_bilan_objectif`) ; pas de rouge.
+- Nicolas, Mickaël, Olivier (horaire de journée, `HORAIRES_FIXES`) se sélectionnent aussi : fiche et PDF **« À l'heure » seuls** (`VueJournee`, `FicheJournee`).
 
 ### Production › Planning (`/production/planning`) — port de `FI_Planning_Commande` (LIVA #1250)
 
