@@ -122,7 +122,13 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   « Mois court : N jours travaillés, à lire avec prudence » dans l'info-bulle (`Axe.notes`, miroir admin).
   Règle par seuil, jamais « août » en dur : le mois en cours et une longue fermeture se grisent seuls.
 - **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.
-- **PDF** : `GET /pdf?du&au[&b=id]`, une page par bonnetier (tous si `b` absent), `companyTrm`.
+- **PDF** : `GET /pdf?du&au[&b=id]`, cadre Malterre (`companyTrm`), chaque bonnetier sur une nouvelle
+  feuille (tous si `b` absent). Refait le 2026-12-08 (Vincent) en deux parties : **« Le bilan de X »** = la
+  carte de l'écran sur papier (Part du travail en grande case grise, quatre tâches en couleur, Pointeuse en
+  bleu ; le compte « 340 pour 386 dues » imprimé sous chaque case, faute d'info-bulle) ; puis **« Évolution
+  mois par mois »** = sept petites courbes (Travail, quatre tâches, pause, à l'heure), deux par rangée, règle
+  en pointillés, mois courts grisés et nommés sous la grille. Le tableau mois par mois est retiré. ⚠️ Les
+  couleurs sont recopiées de l'écran (`COULEUR_*`) : les changer des deux côtés. Deux pages par bonnetier.
 
 ## Déploiement (à faire)
 
