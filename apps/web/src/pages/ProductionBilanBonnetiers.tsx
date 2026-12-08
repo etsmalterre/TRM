@@ -17,7 +17,7 @@
 // lib/bilan-bonnetiers-trm.ts), behind `view_bilan_bonnetiers`.
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CalendarRange, Loader2, Lock, Printer, Target, User, Users } from 'lucide-react'
+import { ArrowLeft, CalendarRange, Loader2, Lock, Printer, User, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PopoverSelect } from '@/components/ui/popover-select'
 import { useHasPermission } from '@/contexts/PermissionsContext'
@@ -95,7 +95,7 @@ export function ProductionBilanBonnetiers() {
         prereglage={choix.prereglage} plage={choix.plage} aujourdhui={aujourdhui}
         onPrereglage={(cle) => changer((p) => { p.set('p', cle); p.delete('du'); p.delete('au') })}
         onDates={periode}
-        onObjectifs={() => setReglages(true)}
+        onSuivis={() => setReglages(true)}
         onImprimer={imprimer} peutImprimer={!!data?.bonnetiers.length}
       />
       <div className="p-4 lg:p-6">
@@ -132,7 +132,7 @@ export function ProductionBilanBonnetiers() {
 
 const champDate = 'h-8 px-2 text-sm rounded-md border border-input bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring'
 
-function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPrereglage, onDates, onObjectifs, onImprimer, peutImprimer }: {
+function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPrereglage, onDates, onSuivis, onImprimer, peutImprimer }: {
   bonnetiers: BilanBonnetier[]
   choisi: BilanBonnetier | null
   onVoir: (id: number | null) => void
@@ -141,7 +141,7 @@ function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPr
   aujourdhui: string
   onPrereglage: (p: Prereglage) => void
   onDates: (p: Plage) => void
-  onObjectifs: () => void
+  onSuivis: () => void
   onImprimer: () => void
   peutImprimer: boolean
 }) {
@@ -177,8 +177,8 @@ function Barre({ bonnetiers, choisi, onVoir, prereglage, plage, aujourdhui, onPr
         <input type="date" value={au} max={aujourdhui} onChange={(e) => dater('au', e.target.value)} className={champDate} />
       </label>
       <div className="flex-1" />
-      <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={onObjectifs}>
-        <Target className="h-3.5 w-3.5" />Objectifs
+      <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={onSuivis} title="Les bonnetiers que le bilan suit">
+        <Users className="h-3.5 w-3.5" />Bonnetiers suivis
       </Button>
       <Button
         variant="outline" size="sm" className="h-8 gap-1.5" onClick={onImprimer} disabled={!peutImprimer}
@@ -523,98 +523,81 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
 
 // ── One bonnetier ────────────────────────────────────────
 
+// One bonnetier, read against the rules, never against the others (Vincent
+// 2026-12-08): his part of the work is 100 %, a pause is 20 min, every day on
+// time. His figures on the left in two sections, production then time clock;
+// on the right, the one he picked, month by month.
 function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   data: ReponseBilan; b: BilanBonnetier; indicateur: Indicateur; onIndicateur: (i: Indicateur) => void; onPeriode: (p: Plage) => void
 }) {
   const teinte = couleurs(data.bonnetiers).get(b.id) ?? PALETTE[0]
   const axe = axeMois(data)
-  const objectif = data.objectifs[indicateur]
   const pause = indicateur === 'pauses'
   const unite = pause ? 'min' : '%'
-  const series: Serie[] = pause
-    ? [
-        { cle: 'lui', nom: b.prenom, couleur: teinte, valeurs: pauseMois(data, b.id) },
-        { cle: 'equipe', nom: 'Moyenne des bonnetiers', couleur: '#71717A', valeurs: data.mois.map((m) => un(moyenne(m.bonnetiers.map((x) => x.pauseMin)))), discret: true },
-        { cle: 'cible', nom: '20 min', couleur: GRIS, valeurs: data.mois.map(() => PAUSE_CIBLE), discret: true },
-      ]
-    : [
-        { cle: 'lui', nom: b.prenom, couleur: teinte, valeurs: valeurMois(data, b.id, indicateur) },
-        { cle: 'equipe', nom: 'Moyenne des bonnetiers', couleur: '#71717A', valeurs: data.mois.map((m) => moyenne(m.bonnetiers.map((x) => x.indicateurs[indicateur]))), discret: true },
-        ...(objectif !== null ? [{ cle: 'objectif', nom: 'Objectif', couleur: GRIS, valeurs: data.mois.map(() => objectif), discret: true }] : []),
-      ]
-  const indicateurs = INDICATEURS
-  const atteints = indicateurs.filter((i) => data.objectifs[i] !== null && b.indicateurs[i] !== null)
+  const regle = pause ? PAUSE_CIBLE : 100
+  const series: Serie[] = [
+    { cle: 'lui', nom: b.prenom, couleur: teinte, valeurs: pause ? pauseMois(data, b.id) : valeurMois(data, b.id, indicateur) },
+    { cle: 'regle', nom: pause ? '20 min' : '100 %', couleur: GRIS, valeurs: data.mois.map(() => regle), discret: true },
+  ]
   return (
     <div className="grid gap-4 xl:grid-cols-6">
       <Widget
-        titre={`Le bilan de ${b.prenom}`} largeur="deux-tiers"
-        detail="Chaque indicateur en pourcentage, face à l’objectif et à la moyenne des bonnetiers. Cliquer sur une ligne pour suivre cet indicateur mois par mois."
-        resume={atteints.length ? `${atteints.filter((i) => b.indicateurs[i]! >= data.objectifs[i]!).length} objectifs atteints sur ${atteints.length}` : undefined}
+        titre={`Le bilan de ${b.prenom}`} largeur="moitie"
+        detail="Chaque mesure face à sa règle : 100 % = sa part des tâches, une pause de 20 min, tous les jours à l’heure (5 min à l’arrivée comme au départ). Cliquer sur une ligne pour la suivre mois par mois."
       >
-        <div className="flex items-center gap-3 mb-3">
+        <div className="flex items-center gap-3 mb-2">
           <Photo id={b.id} nom={b.prenom} grande />
           <div className="min-w-0">
             <p className="text-base font-semibold truncate">{b.prenom} {b.nom}</p>
             <p className="text-xs text-muted-foreground">{b.jours} jours pointés · {heures(b.presenceMin)} de présence, pauses déduites</p>
           </div>
         </div>
-        <ul className="space-y-0.5">
-          {indicateurs.map((i) => {
-            const o = data.objectifs[i]
-            const v = b.indicateurs[i]
-            const equipe = moyenne(data.bonnetiers.map((x) => x.indicateurs[i]))
-            return (
-              <li
-                key={i} role="button" tabIndex={0} aria-pressed={indicateur === i}
-                onClick={() => onIndicateur(i)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onIndicateur(i) } }}
-                title={AIDES[i]}
-                className={cn(
-                  'grid cursor-pointer grid-cols-[minmax(0,11rem)_1fr_4rem_5.5rem_minmax(0,11rem)] items-center gap-3 rounded-md px-2 py-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50',
-                  indicateur === i ? 'bg-accent/10' : 'hover:bg-muted/60',
-                )}
-              >
-                <span className="truncate text-sm font-medium">{LIBELLES[i]}</span>
-                <Jauge valeur={v} objectif={o} equipe={equipe} part={estPart(i)} couleur={teinte}/>
-                <span className="text-right text-sm font-semibold tabular-nums">{fmtPct(v)}</span>
-                <span className="text-right text-xs tabular-nums text-muted-foreground">
-                  {/* Read against 100 % (his part, every day on time) without an objective, else against it. */}
-                  {!avecObjectif(i) ? (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
-                    : o === null ? 'sans objectif' : v === null ? `obj. ${fmtPct(o)}` : `${v - o >= 0 ? '+' : ''}${fmtNum(v - o)} pts`}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">{detailDe(b, i)}</span>
-              </li>
-            )
-          })}
-        </ul>
-        <LegendeJauge part objectif={indicateurs.some((i) => data.objectifs[i] !== null)} aide equipe />
-      </Widget>
-
-      <Widget titre="En chiffres" detail="Les comptes derrière les pourcentages, sur la période.">
-        <dl className="divide-y divide-border/60 text-sm">
-          {([
-            ...TACHES.map((t) => [LIBELLES_TACHE[t], fmtNum(b.taches[t].fait)] as const),
-            ['Pause moyenne', fmtMin(b.pauses.moyenneMin)],
-            ['Jours au-delà de 20 min', `${b.pauses.auDela} sur ${b.pauses.jours}`],
-            ['Solde des pauses (écart à 20 min, cumulé)', solde(b.pauses.soldeMin)],
-            ['Jours sans pause pointée', fmtNum(b.pauses.sansPause)],
-            ['Retards (plus de 5 min)', b.ponctualite.retards ? `${b.ponctualite.retards} · ${Math.round(b.ponctualite.retardMin / b.ponctualite.retards)} min en moyenne` : '0'],
-            ['Départs anticipés (plus de 5 min)', fmtNum(b.ponctualite.departsAnticipes)],
-            ['Arrivées en avance (plus de 10 min)', fmtNum(b.ponctualite.avances)],
-            ['Jours hors planning (non jugés)', fmtNum(b.ponctualite.horsPlanning)],
-          ] as const).map(([k, v]) => (
-            <div key={k} className="flex items-baseline justify-between gap-3 py-1.5">
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="font-medium tabular-nums text-right">{v}</dd>
-            </div>
-          ))}
-        </dl>
+        {GROUPES.map((g) => (
+          <section key={g.libelle} className="mt-3">
+            <p className="px-2 mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.libelle}</p>
+            <ul className="space-y-0.5">
+              {g.indicateurs.map((i) => {
+                const p = i === 'pauses'
+                const v = b.indicateurs[i]
+                const ecart = p
+                  ? (b.pauses.moyenneMin === null ? '' : `${b.pauses.moyenneMin - PAUSE_CIBLE > 0 ? '+' : ''}${fmtNum(un(b.pauses.moyenneMin - PAUSE_CIBLE)!, 1)} min`)
+                  : (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
+                return (
+                  <li
+                    key={i} role="button" tabIndex={0} aria-pressed={indicateur === i}
+                    onClick={() => onIndicateur(i)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onIndicateur(i) } }}
+                    title={AIDES[i]}
+                    className={cn(
+                      'cursor-pointer rounded-md px-2 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50',
+                      indicateur === i ? 'bg-accent/10' : 'hover:bg-muted/60',
+                    )}
+                  >
+                    <div className="grid grid-cols-[minmax(0,8.5rem)_1fr_4rem_4.5rem] items-center gap-3">
+                      <span className="truncate text-sm font-medium">{p ? 'Pause moyenne' : LIBELLES[i]}</span>
+                      {p ? <JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teinte} />
+                        : <Jauge valeur={v} objectif={null} part={estPart(i)} couleur={teinte} />}
+                      <span className="text-right text-sm font-semibold tabular-nums">{p ? fmtMin(b.pauses.moyenneMin) : fmtPct(v)}</span>
+                      <span className="text-right text-xs tabular-nums text-muted-foreground">{ecart}</span>
+                    </div>
+                    <p className="mt-0.5 truncate pl-[calc(min(8.5rem,30%)+0.75rem)] text-xs text-muted-foreground">
+                      {p ? `${b.pauses.jours - b.pauses.auDela} jours sur ${b.pauses.jours} à 20 min ou moins` : detailDe(b, i)}
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-zinc-400" />100 % = sa part · 20 min de pause</span>
+        </div>
       </Widget>
 
       <CarteGraphique
-        titre={pause ? 'Pause moyenne mois par mois' : `${LIBELLES[indicateur]} mois par mois`}
-        detail={pause ? 'Sa pause moyenne de chaque mois, en minutes, pauses pointées au bouton seulement. Cliquer sur un mois pour en faire la période.' : `${AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
-        series={series} axe={axe} unite={unite} sansTableau largeur="toute"
+        titre={`${pause ? 'Pause moyenne' : LIBELLES[indicateur]} mois par mois`}
+        detail={`${pause ? 'Sa pause moyenne de chaque mois, en minutes, pauses pointées au bouton seulement.' : AIDES[indicateur]} Cliquer sur un mois pour en faire la période.`}
+        series={series} axe={axe} unite={unite} sansTableau largeur="moitie"
       >
         <Courbes
           titre={pause ? 'Pause moyenne' : LIBELLES[indicateur]} series={series} axe={axe} unite={unite} ajuste astuce="Cliquer pour voir ce mois"

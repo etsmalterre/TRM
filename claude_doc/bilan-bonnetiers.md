@@ -17,14 +17,14 @@
 | Contrôle (dev) | `ETM/apps/api/src/scripts/check-bilan-bonnetiers-trm.ts` |
 | Écran | `TRM/apps/web/src/pages/ProductionBilanBonnetiers.tsx` |
 | Données, périodes (+ tests) | `TRM/apps/web/src/components/bilan-bonnetiers/donnees.ts` |
-| Objectifs + bonnetiers suivis | `TRM/apps/web/src/components/bilan-bonnetiers/ReglagesDialog.tsx` |
+| Bonnetiers suivis | `TRM/apps/web/src/components/bilan-bonnetiers/ReglagesDialog.tsx` |
 | Graphiques | `TRM/apps/web/src/components/bilan-bonnetiers/graphiques.tsx` — **miroir verbatim** de `admin-malterre/apps/web/src/components/charge-ops/graphiques.tsx` |
 
 ## Décisions de Vincent (2026-12-08)
 
 - **Exclus** : les régleurs (`bonnetier.regleur = 1`, toujours) et **Olivier Petit (19), magasinier**.
   Olivier est la première ligne de `trm_bilan_exclu`, posée par la migration ; la liste se change
-  dans le dialogue « Objectifs » (Bonnetiers suivis). Une tâche d'un exclu ne compte pour personne.
+  dans le dialogue « Bonnetiers suivis ». Une tâche d'un exclu ne compte pour personne.
 - **Accès : Vincent seul.** Clé TRM `view_bilan_bonnetiers` (catégorie Production, fermée par défaut,
   jamais seedée) sur **toutes** les routes, lectures comprises ; l'entrée de menu est cachée sans elle.
   ⚠️ Un admin passe toujours (`trmUserHasPermission`) : « Vincent seul » vaut tant qu'il est le seul
@@ -81,21 +81,20 @@
   l'onglet **Visites**, qui est un fait saisi par le bonnetier : on garde la cause, pas l'effet. S'il faut
   un jour répondre à une plainte précise, ce serait une **liste des postes chargés** (date, équipe, pièces),
   pas un pourcentage. La table `piece_production` n'est plus lue par le bilan.
-- **Objectifs datés** (`trm_bilan_objectif`, comme les barèmes de la Prime), ⚠️ **seulement pour les
-  pauses** (`AVEC_OBJECTIF` ; Vincent 2026-12-08). **Pas d'objectif
-  sur les jours à l'heure** (retiré le même jour) : être à l'heure est la règle, tous les jours ; le
-  résultat se lit contre 100 %. Les parts de tâches n'en ont pas : elles se compensent (moyenne = 100 % par
-  construction), leur objectif est toujours « sa part », 100 %, et l'écart se lit contre 100. Les vieilles
-  lignes de tâches restent dans la table, jamais lues. Un enregistrement vaut à partir du jour même ; une
-  période prend ceux en vigueur à sa **dernière** date ; `valeur NULL` = plus d'objectif.
+- **Plus aucun objectif à saisir** (Vincent 2026-12-08) : chaque mesure se lit contre **sa règle** —
+  100 % = sa part (tâches), **20 min** (pause), 100 % des jours à l'heure (5 min à l'arrivée comme au
+  départ). Le bouton « Objectifs » est devenu **« Bonnetiers suivis »** (le dialogue ne garde que les
+  exclusions). `AVEC_OBJECTIF` est vide ; `trm_bilan_objectif` et `objectifsAu` restent (jamais lus), la
+  route `PUT /reglages` n'accepte plus que `exclus`. Ne pas réintroduire d'objectif réglable : la règle
+  est l'objectif.
 
 ## L'écran
 
 Barre collante : vue (tous / un bonnetier), période (semestre de la Prime 15/06 → 14/12 par défaut,
-préréglages ou deux dates), « Objectifs », « Imprimer ». Ligne de section : sélecteur d'indicateur
+préréglages ou deux dates), « Bonnetiers suivis », « Imprimer ». Ligne de section : sélecteur d'indicateur
 que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `au`, `ind`).
 
-- **Tous** : classement avec jauge (100 % gris, objectif en trait foncé ; sous chaque ligne les
+- **Tous** : classement avec jauge (100 % en trait gris ; sous chaque ligne les
   comptes « fait pour dues » et, pour « Travail », la part par tâche) · courbes mois par mois (clic
   sur un mois = la période) · table Pointeuse **sur les onglets Pointeuse seulement** (retirée des onglets
   Production le 2026-12-08, Vincent : le classement y prend toute la largeur). Sur À l'heure, une carte de
@@ -104,8 +103,12 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   ⚠️ **Pas de camembert « qui a fait » sur les onglets de tâches** (retiré par Vincent le
   2026-12-08) : un compte brut suit la présence, pas l'effort, et son « 27 % du total » se lisait
   contre le « 107 % de sa part » du classement. Ne pas le remettre.
-- **Un bonnetier** : ses 8 indicateurs (jauge + objectif + rond gris = moyenne des bonnetiers) ·
-  « En chiffres » · la courbe de l'indicateur avec la moyenne et l'objectif. Pas de camembert.
+- **Un bonnetier** (refait le 2026-12-08, Vincent) : à gauche « Le bilan de X » en **deux sections,
+  Production et Pointeuse**, chaque mesure contre sa règle (écart en points, ou en minutes pour la pause
+  moyenne, jauge 15-25 min) ; à droite la **courbe de la ligne choisie**, avec la règle (100 % / 20 min)
+  en trait gris. ⚠️ **Pas de moyenne des bonnetiers** : le bilan d'un bonnetier ne dépend pas des autres.
+  Plus de carte « En chiffres » ni de courbe en bas. Le PDF suit (sections, colonne « Règle », sans
+  « Équipe » ni « En chiffres »). La comparaison entre bonnetiers reste la vue « Tous ».
 - **Aucun rouge, aucun ambre** (règle Malterre des couleurs) : rien ici n'est une action due.
 - **PDF** : `GET /pdf?du&au[&b=id]`, une page par bonnetier (tous si `b` absent), `companyTrm`.
 
