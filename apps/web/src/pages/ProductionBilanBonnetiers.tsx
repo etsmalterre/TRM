@@ -25,7 +25,7 @@ import { API_URL } from '@/lib/api'
 import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
-  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, POIDS_MIN, PREREGLAGES, TACHES,
+  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
   aujourdhuiParis, avecJournee, avecObjectif, choixDe, dateFr, detailDe, estJour, fmtMin, heures, moisCourt, solde, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan, type Tache,
 } from '@/components/bilan-bonnetiers/donnees'
@@ -530,23 +530,26 @@ function Pointeuse({ data, noms, onVoir }: { data: ReponseBilan; noms: Map<numbe
 // 2026-12-08): his part of the work is 100 %, a pause is 20 min, every day on
 // time. His figures on the left in two sections, production then time clock;
 // on the right, the one he picked, month by month.
-/** One colour per task, in the bonnetier's card: his overall bar is made of
- *  them, segment by segment, and each task tile carries its own. Four hues
- *  far apart, so a segment is told at a glance (Vincent 2026-12-08: shades of
- *  blue were not); no red nor amber, these are measures, not alerts. */
-const COULEUR_TACHE: Record<Tache, string> = { fins: '#3B7DC9', nettoyages: '#17915B', defauts: '#7C3AED', visitages: '#D6478F' }
+/** The bonnetier card's colours (Vincent 2026-12-08). Blue is the time
+ *  clock's alone: a blue tile is a matter of timing, never of production.
+ *  The overall part is one dark ink (it is the four tasks together; a bar
+ *  stacked from their colours read as a riddle); each task tile keeps its
+ *  own hue, none blue, none red nor amber: measures, not alerts. */
+const COULEUR_POINTEUSE = '#3B7DC9'
+const COULEUR_TRAVAIL = '#3F3F46'
+const COULEUR_TACHE: Record<Tache, string> = { fins: '#17915B', nettoyages: '#7C3AED', defauts: '#D6478F', visitages: '#8B5A2B' }
+const couleurIndicateur = (i: Indicateur) =>
+  i === 'pauses' || i === 'ponctualite' ? COULEUR_POINTEUSE : i === 'travail' ? COULEUR_TRAVAIL : COULEUR_TACHE[i as Tache]
 
 function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   data: ReponseBilan; b: BilanBonnetier; indicateur: Indicateur; onIndicateur: (i: Indicateur) => void; onPeriode: (p: Plage) => void
 }) {
-  const teinte = couleurs(data.bonnetiers).get(b.id) ?? PALETTE[0]
   const axe = axeMois(data)
   const pause = indicateur === 'pauses'
   const unite = pause ? 'min' : '%'
   const regle = pause ? PAUSE_CIBLE : 100
-  const tache = (TACHES as readonly string[]).includes(indicateur) ? (indicateur as Tache) : null
   const series: Serie[] = [
-    { cle: 'lui', nom: b.prenom, couleur: tache ? COULEUR_TACHE[tache] : teinte, valeurs: pause ? pauseMois(data, b.id) : valeurMois(data, b.id, indicateur) },
+    { cle: 'lui', nom: b.prenom, couleur: couleurIndicateur(indicateur), valeurs: pause ? pauseMois(data, b.id) : valeurMois(data, b.id, indicateur) },
     { cle: 'regle', nom: pause ? '20 min' : '100 %', couleur: GRIS, valeurs: data.mois.map(() => regle), discret: true },
   ]
   const ecartPts = (v: number | null) => (v === null ? '' : `${v - 100 >= 0 ? '+' : ''}${fmtNum(v - 100)} pts`)
@@ -569,9 +572,6 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
   )
   const section = (t: string) => <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t}</p>
   const travail = b.indicateurs.travail
-  // His overall part, cut into what each task brought: its weighted minutes
-  // over the minutes he owed. The segments add up to the figure.
-  const apport = TACHES.map((t) => ({ t, v: b.travail.duMin ? (b.taches[t].fait * POIDS_MIN[t] * 100) / b.travail.duMin : 0 }))
   const x = (v: number) => `${(Math.min(Math.max(v, 0), 150) / 150) * 100}%`
   return (
     <div className="grid gap-4 xl:grid-cols-6">
@@ -594,13 +594,10 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
                 <span className="text-3xl font-semibold tabular-nums leading-none">{fmtPct(travail)}</span>
               </span>
             </div>
-            {/* The bar is the four tasks end to end, in their colours; the dark tick is 100 %, his part. */}
-            {/* The 100 % tick sits outside the clipped bar so it overhangs it, as on the tiles. */}
+            {/* One ink: the tiles below say what it is made of. The 100 % tick overhangs it, as on the tiles. */}
             <div className="relative mt-3">
-              <div className="flex h-5 overflow-hidden rounded-full bg-muted">
-                {apport.map(({ t, v }) => (
-                  <div key={t} className="h-full" style={{ width: x(v), backgroundColor: COULEUR_TACHE[t] }} title={`${LIBELLES_TACHE[t]} : ${fmtNum(v)} points`} />
-                ))}
+              <div className="h-5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full" style={{ width: x(travail ?? 0), backgroundColor: COULEUR_TRAVAIL }} />
               </div>
               <div className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: x(100) }} title="100 % : sa part" />
             </div>
@@ -628,7 +625,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
                 <span className="text-xl font-semibold tabular-nums">{fmtMin(b.pauses.moyenneMin)}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{pauseEcart}</span>
               </span>
-              <span className="mt-1.5 block"><JaugeMinutes valeur={b.pauses.moyenneMin} couleur={teinte} /></span>
+              <span className="mt-1.5 block"><JaugeMinutes valeur={b.pauses.moyenneMin} couleur={COULEUR_POINTEUSE} /></span>
             </>
           ))}
           {tuile('ponctualite', (
@@ -638,7 +635,7 @@ function VueBonnetier({ data, b, indicateur, onIndicateur, onPeriode }: {
                 <span className="text-xl font-semibold tabular-nums">{fmtPct(b.indicateurs.ponctualite)}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{ecartPts(b.indicateurs.ponctualite)}</span>
               </span>
-              <span className="mt-1.5 block"><Jauge valeur={b.indicateurs.ponctualite} objectif={null} part={false} couleur={teinte} /></span>
+              <span className="mt-1.5 block"><Jauge valeur={b.indicateurs.ponctualite} objectif={null} part={false} couleur={COULEUR_POINTEUSE} /></span>
             </>
           ))}
         </div>

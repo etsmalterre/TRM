@@ -108,9 +108,11 @@ que toutes les cartes suivent (`?ind=`). Tout est dans l'URL (`b`, `p`, `du`, `a
   moyenne, jauge 15-25 min) ; à droite la **courbe de la ligne choisie**, avec la règle (100 % / 20 min)
   en trait gris. ⚠️ **Pas de moyenne des bonnetiers** : le bilan d'un bonnetier ne dépend pas des autres.
   Plus de carte « En chiffres » ni de courbe en bas. **Peu de texte, des cases** (même jour, deuxième essai — le
-  rail en retrait a été jugé « moche ») : la Part du travail est une grande case, sa barre **empilée des
-  quatre tâches dans leur couleur** (`COULEUR_TACHE`, bleu / vert / violet / rose, quatre teintes bien distinctes, jamais rouge ni ambre), trait
-  foncé à 100 % ; dessous, quatre petites cases (pastille de couleur, %, barre fine) ; Pointeuse = deux
+  rail en retrait a été jugé « moche ») : la Part du travail est une grande case, **une seule encre sombre**
+  (`COULEUR_TRAVAIL` ; la barre empilée des quatre couleurs essayée le même jour ne se lisait pas), trait
+  foncé à 100 % qui dépasse ; dessous, quatre petites cases **chacune sa couleur** (`COULEUR_TACHE` : vert,
+  violet, rose, brun — jamais bleu, rouge ni ambre), pastille, %, barre fine. ⚠️ **Le bleu est réservé à la
+  Pointeuse** (`COULEUR_POINTEUSE`) : bleu = une affaire d'horaire, jamais de production. Pointeuse = deux
   cases. Clic sur une case = sa courbe à droite (dans la couleur de la tâche) ; le détail est en info-bulle.
   Sous le nom, les jours pointés seulement (plus les heures de présence). Le PDF suit (sections, colonne « Règle », sans
   « Équipe » ni « En chiffres »). La comparaison entre bonnetiers reste la vue « Tous ».
