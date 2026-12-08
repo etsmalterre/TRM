@@ -39,7 +39,7 @@ export const COURTS: Record<Indicateur, string> = {
 /** What each indicator measures, for the « i » and the rows. */
 export const AIDES: Record<Indicateur, string> = {
   travail:
-    'La part des tâches de l’atelier qu’il a prise. 100 % = sa part, au prorata des bonnetiers pointés au moment de chaque tâche (pauses déduites). Chaque tâche compte en minutes : fin de pièce 5, nettoyage 3, visite 5, défaut 1.',
+    'La part des tâches de l’atelier qu’il a prise. 100 % = sa part, au prorata des bonnetiers pointés au moment de chaque tâche (pauses déduites). Les tâches n’ont pas le même poids : une fin de pièce ou une visite pèse 5, un nettoyage 3, un défaut noté 1.',
   fins: 'Fins de pièce faites, sur celles qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
   nettoyages: 'Nettoyages faits, sur ceux qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
   defauts: 'Défauts notés au métier, sur ceux qui lui revenaient au prorata des bonnetiers pointés. 100 % = sa part.',
@@ -199,7 +199,7 @@ export const heures = (min: number) => `${Math.floor(min / 60)} h ${String(Math.
 export function detailDe(b: BilanBonnetier, i: Indicateur): string {
   switch (i) {
     case 'travail':
-      return `${heures(b.travail.faitMin)} pour ${heures(b.travail.duMin)} dues`
+      return TACHES.map((t) => `${COURTS[t]} ${b.taches[t].part === null ? '—' : Math.round(b.taches[t].part!)} %`).join(' · ')
     case 'pauses':
       return `${b.pauses.dansLaCible} jours sur ${b.pauses.jours}`
     case 'ponctualite':

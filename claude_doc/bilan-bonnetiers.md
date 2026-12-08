@@ -41,8 +41,11 @@
   une tâche faite quand *n* bonnetiers suivis sont pointés (pauses déduites) en « doit » 1/*n* à
   chacun. Part = fait / dû × 100 ; **100 = sa part**, au-delà = il en a pris plus. Une tâche de
   quelqu'un qui n'était pas pointé n'est due que par lui.
-- **Part du travail** : la même chose pondérée en minutes (`POIDS_MIN`) : fin de pièce 5 et
-  nettoyage 3 (forfaits du TRS), visite 5 et défaut 1 (estimations, à revoir si Vincent le demande).
+- **Part du travail** : la même chose pondérée (`POIDS_MIN`) : fin de pièce 5 et nettoyage 3
+  (forfaits du TRS), visite 5 et défaut 1 (estimations). ⚠️ **Jamais affichée en heures** (Vincent
+  2026-12-08) : ces « heures » sont des forfaits × comptes, pas du temps passé, et se liraient comme
+  un temps de travail mesuré. L'écran et le PDF montrent le % global et les quatre parts par tâche ;
+  le camembert compte des tâches.
 - **Pauses de 20 min** : jours dont les pauses font 20 ± 5 min. **Jours à l'heure** : arrivée
   ≤ planning + 5 min et départ ≥ fin − 10 min, seulement les jours au planning ; ⚠️ un jour à plus
   de **60 min** du planning n'est pas jugé (« hors planning ») : sur la prod ce sont des échanges

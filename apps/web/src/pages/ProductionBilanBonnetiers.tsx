@@ -25,7 +25,7 @@ import { API_URL } from '@/lib/api'
 import { fmtNum } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
-  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, POIDS_MIN, PREREGLAGES, TACHES,
+  AIDES, COURTS, INDICATEURS, LIBELLES, LIBELLES_TACHE, PREREGLAGES, TACHES,
   aujourdhuiParis, choixDe, dateFr, detailDe, estJour, heures, moisCourt, moisLong, moyenne, nomsCourts, useBilan,
   type BilanBonnetier, type Indicateur, type Plage, type Prereglage, type ReponseBilan,
 } from '@/components/bilan-bonnetiers/donnees'
@@ -318,7 +318,7 @@ function VueEquipe({ data, indicateur, onVoir, onPeriode }: {
               </div>
               {/* Under the bar: the counts behind it, and for the overall part each task's own. */}
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 pl-[calc(min(9rem,30%)+0.75rem)] text-xs text-muted-foreground">
-                <span>{detailDe(b, indicateur)}</span>
+                {indicateur !== 'travail' && <span>{detailDe(b, indicateur)}</span>}
                 {indicateur === 'travail' && TACHES.map((t) => (
                   <span key={t} className="tabular-nums">
                     {LIBELLES_TACHE[t]} <span className="font-medium text-foreground">{fmtPct(b.taches[t].part)}</span>
@@ -355,13 +355,13 @@ function Repartition({ data, indicateur, noms, teintes, onVoir }: {
   const ouvrir = (cle: string) => { const id = Number(cle); if (id > 0) onVoir(id) }
   if (indicateur === 'travail' || (TACHES as readonly string[]).includes(indicateur)) {
     const t = indicateur === 'travail' ? null : (indicateur as (typeof TACHES)[number])
-    const valeur = (b: BilanBonnetier) => (t ? b.taches[t].fait : Math.round(b.travail.faitMin / 60))
-    const autres = t ? data.horsBilan[t] : Math.round(TACHES.reduce((s, x) => s + data.horsBilan[x] * POIDS_MIN[x], 0) / 60)
-    const unite = t ? LIBELLES_TACHE[t].toLowerCase() : 'heures'
+    const valeur = (b: BilanBonnetier) => (t ? b.taches[t].fait : TACHES.reduce((s, x) => s + b.taches[x].fait, 0))
+    const autres = t ? data.horsBilan[t] : TACHES.reduce((s, x) => s + data.horsBilan[x], 0)
+    const unite = t ? LIBELLES_TACHE[t].toLowerCase() : 'tâches'
     return (
       <Widget
-        titre={t ? `Qui a fait les ${LIBELLES_TACHE[t].toLowerCase()}` : 'Qui a fait le travail'}
-        detail={`${t ? 'Toutes celles de la période' : 'Toutes les tâches de la période, en heures (fin de pièce 5 min, nettoyage 3, visite 5, défaut 1)'}. En gris, ce qu’ont fait les régleurs et les personnes non suivies : elles ne comptent dans la part de personne.`}
+        titre={t ? `Qui a fait les ${LIBELLES_TACHE[t].toLowerCase()}` : 'Qui a fait les tâches'}
+        detail={`${t ? 'Toutes celles de la période' : 'Fins de pièce, nettoyages, défauts notés et visites de la période'}. En gris, ce qu’ont fait les régleurs et les personnes non suivies : elles ne comptent dans la part de personne.`}
       >
         <Camembert
           unite={unite} astuce="Cliquer pour voir son bilan" onPart={ouvrir}
