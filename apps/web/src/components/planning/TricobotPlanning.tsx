@@ -53,6 +53,8 @@ export interface TricobotRun {
 
 /** An arrêt de travail of a bonnetier linked to his RH fiche (dates only). */
 export interface ArretVu {
+  /** Absent on runs stored before 2026-12-09. */
+  IDbonnetier?: number
   prenom: string
   du: string // YYYY-MM-DD
   au: string

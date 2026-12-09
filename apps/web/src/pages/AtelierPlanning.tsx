@@ -278,6 +278,10 @@ export function AtelierPlanning() {
   const proposition = tricobot?.proposition ?? null
   const peutAjusterPlanning =
     !semaineVide && !!entries && !!bonnetiers && to > today && !!tricobot && tricobot.mode !== 'off' && !proposition
+  // The days of an arrêt de travail recorded in RH, labelled in the empty cells.
+  // Never its nature (maladie…): that stays in RH, the planning is seen by all.
+  const enArret = (idBonnetier: number, date: string) =>
+    (tricobot?.arrets ?? []).some((a) => a.IDbonnetier === idBonnetier && a.du <= date && date <= a.au)
   // The pending proposal's changed cells, drawn over the grid until Isa answers.
   const celluleProposee = useMemo(() => {
     const map = new Map<string, CelluleProposee>()
@@ -541,9 +545,22 @@ export function AtelierPlanning() {
                                     seed: nearest ? { debut: nearest.debut, fin: nearest.fin } : undefined,
                                   })
                                 }}
-                                className="group w-full h-7 rounded-md transition-colors hover:bg-accent/10"
+                                className={cn(
+                                  'group w-full rounded-md transition-colors hover:bg-accent/10',
+                                  enArret(b.IDbonnetier, d) ? 'py-1.5 bg-zinc-100' : 'h-7',
+                                )}
                               >
-                                <Plus className="h-3.5 w-3.5 mx-auto text-accent opacity-0 group-hover:opacity-100 transition-opacity" />
+                                {enArret(b.IDbonnetier, d) ? (
+                                  <span className="text-[11px] font-medium text-muted-foreground group-hover:hidden">
+                                    Arrêt de travail
+                                  </span>
+                                ) : null}
+                                <Plus
+                                  className={cn(
+                                    'h-3.5 w-3.5 mx-auto text-accent opacity-0 group-hover:opacity-100 transition-opacity',
+                                    enArret(b.IDbonnetier, d) && 'hidden group-hover:block',
+                                  )}
+                                />
                               </button>
                             )}
                           </td>

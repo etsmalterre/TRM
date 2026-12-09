@@ -69,6 +69,10 @@ Isa clique « Faire le planning » sur une semaine vide et tape ses consignes (n
   injoignable = planning quand même + point d'attention. `GET /tricobot` renvoie `arrets` : le
   dialogue montre ce que Tricobot va voir. ⚠️ Un bonnetier sans fiche reliée n'a pas d'arrêt
   visible : Isa l'écrit dans sa consigne.
+- **La grille écrit « Arrêt de travail »** dans la case vide d'un jour d'arrêt RH (2026-12-09,
+  demande de Vincent ; `arrets[].IDbonnetier` de `GET /tricobot`). ⚠️ **Jamais « maladie »** ni
+  une autre nature : le planning est vu (et imprimé) par tout l'atelier, la nature reste dans RH.
+  Le clic sur la case ajoute toujours un créneau.
 - **Consignes pré-remplies** avec celles de la fois précédente (ce qui reste vrai se reporte).
 - **Bandeau** au-dessus de la grille tant que la semaine n'est pas validée : équipes (calculées sur
   les créneaux écrits, jamais sur la prose du modèle), explication, points d'attention, compteur
