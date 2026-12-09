@@ -270,6 +270,9 @@ export function AtelierPlanning() {
   }, [bonnetiers, entries])
   const peutFairePlanning =
     semaineVide && from >= fmtLocalDate(sundayOf(new Date())) && !!tricobot && tricobot.mode !== 'off'
+  // « Ajuster le planning » (LIVA #1444): a planned week with a day left after
+  // today (the API changes nothing before tomorrow).
+  const peutAjusterPlanning = !semaineVide && !!entries && !!bonnetiers && to > today && !!tricobot && tricobot.mode !== 'off'
 
   const { data: desiderataEnCours } = useQuery<Desiderata[]>({
     queryKey: ['atelier-desiderata', 'encours'],
@@ -339,6 +342,7 @@ export function AtelierPlanning() {
 
         {/* Screen actions — top right */}
         {peutFairePlanning && <FairePlanningBouton onClick={() => setFairePlanningOpen(true)} />}
+        {peutAjusterPlanning && <FairePlanningBouton ajuster onClick={() => setFairePlanningOpen(true)} />}
         <Button
           variant="outline"
           size="icon"
@@ -607,6 +611,8 @@ export function AtelierPlanning() {
         numeroSemaine={semaineDeLaGrille(weekStart)}
         derniereInstruction={tricobot?.derniereInstruction ?? ''}
         nbDesiderata={nbDesiderataSemaine}
+        arrets={tricobot?.arrets ?? []}
+        ajuster={!semaineVide}
         onClose={() => setFairePlanningOpen(false)}
         onDone={() => {
           setFairePlanningOpen(false)

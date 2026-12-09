@@ -38,7 +38,25 @@ Isa clique « Faire le planning » sur une semaine vide et tape ses consignes (n
 - **Bouton** (barre d'outils, mascotte) : seulement sur une semaine **sans aucun créneau** sur une
   ligne de la grille, à partir de la semaine en cours, et si l'agent « Planning atelier » est en
   service (Agents IA). L'API refuse aussi une semaine non vide (409 `semaine_deja_planifiee`) :
-  Tricobot ne remplace jamais un planning.
+  « Faire » ne remplace jamais un planning, c'est le rôle d'« Ajuster » ci-dessous.
+- **« Ajuster le planning » (LIVA #1444, 2026-12-09)** : même bouton sur une semaine **déjà
+  planifiée** qui a encore un jour après aujourd'hui (`POST /tricobot` avec `ajuster: true`).
+  Tricobot reçoit la semaine **telle qu'elle est** (retouches d'Isa comprises) et ne change que ce
+  qu'imposent les nouvelles consignes, les arrêts RH et les desiderata. ⚠️ **Rien avant demain ne
+  bouge** (`premierJourAjustable`, `fusionAjustement` : le code recopie les jours passés quoi que
+  le modèle réponde) ; rien n'est écrit avant la réponse du modèle, et seules les lignes changées
+  sont réécrites. Garde-fou : un bonnetier changé **sans raison** (ni nommé par la consigne, ni en
+  arrêt, ni desiderata, ni coéquipier de l'un d'eux) renvoie la grille une fois, puis point
+  d'attention (`changesSansRaison` ; une consigne qui ne nomme personne vaut pour tous, pas de
+  contrôle). Consignes **vides** à l'ouverture (celles d'avant sont déjà dans la semaine). Le run
+  porte `ajustement { de, premier, changements }`, le bandeau dit « ajusté » et liste les
+  changements ; la validation reste la même (l'ancien run non validé compte réussite par défaut).
+- **Arrêts de travail RH (LIVA #1444)** : Tricobot lit les arrêts des fiches RH **reliées à un
+  bonnetier** (`arretsDesBonnetiers`, dates seules, jamais la nature ni la note) dans les deux
+  modes, et le code **retire** tout créneau tombé sur un jour d'arrêt (`retirerArrets`). RH
+  injoignable = planning quand même + point d'attention. `GET /tricobot` renvoie `arrets` : le
+  dialogue montre ce que Tricobot va voir. ⚠️ Un bonnetier sans fiche reliée n'a pas d'arrêt
+  visible : Isa l'écrit dans sa consigne.
 - **Consignes pré-remplies** avec celles de la fois précédente (ce qui reste vrai se reporte).
 - **Bandeau** au-dessus de la grille tant que la semaine n'est pas validée : équipes (calculées sur
   les créneaux écrits, jamais sur la prose du modèle), explication, points d'attention, compteur

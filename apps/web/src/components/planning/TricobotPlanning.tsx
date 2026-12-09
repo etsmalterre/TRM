@@ -10,10 +10,15 @@
 // Three pieces: the toolbar button, the dialog asking for instructions, and the
 // band above the grid (Tricobot's explanation until validated, then a one-line
 // verdict).
+//
+// « Ajuster le planning » (LIVA #1444): on a week that already has créneaux,
+// Tricobot starts from the week as it stands and changes only what Isa's new
+// instructions, an arrêt de travail recorded in RH or a desiderata require,
+// from tomorrow on. The days already gone never move.
 
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Stethoscope } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -36,11 +41,24 @@ export interface TricobotRun {
   evaluation: { note: 'reussite' | 'echec'; commentaire: string; par: string; le: string } | null
   /** What changed since Tricobot wrote the week (empty = kept as is). */
   ecarts: string[]
+  /** The arrêts de travail Tricobot read from RH for this week. */
+  arrets: ArretVu[]
+  /** Set when this run adjusted a planned week: what it changed, from which day. */
+  ajustement: { premier: string; changements: string[] } | null
+}
+
+/** An arrêt de travail of a bonnetier linked to his RH fiche (dates only). */
+export interface ArretVu {
+  prenom: string
+  du: string // YYYY-MM-DD
+  au: string
 }
 
 export interface TricobotSemaine {
   mode: 'off' | 'essai' | 'actif'
   derniereInstruction: string
+  /** The week's arrêts de travail read from RH (what Tricobot will see). */
+  arrets: ArretVu[]
   run: TricobotRun | null
 }
 
@@ -58,6 +76,13 @@ export function useTricobotSemaine(semaine: string) {
 function messageDe(e: unknown): string {
   const body = (e as { body?: { message?: string } })?.body
   return body?.message ?? (e instanceof Error ? e.message : 'Erreur')
+}
+
+const fmtJour = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })
+
+/** « Marie du lun. 07/12 au ven. 11/12 » */
+export function arretTexte(a: ArretVu): string {
+  return a.du === a.au ? `${a.prenom} le ${fmtJour(a.du)}` : `${a.prenom} du ${fmtJour(a.du)} au ${fmtJour(a.au)}`
 }
 
 function fmtDateHeure(iso: string): string {
@@ -79,11 +104,17 @@ function TricobotBulle({ titre, children }: { titre: string; children: React.Rea
 
 // ── Toolbar button ───────────────────────────────────────
 
-export function FairePlanningBouton({ onClick }: { onClick: () => void }) {
+export function FairePlanningBouton({ onClick, ajuster = false }: { onClick: () => void; ajuster?: boolean }) {
   return (
-    <Button variant="outline" size="sm" className="h-9 pl-1.5" onClick={onClick} title="Demander à Tricobot de préparer cette semaine">
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-9 pl-1.5"
+      onClick={onClick}
+      title={ajuster ? 'Demander à Tricobot d’ajuster cette semaine à ce qui a changé' : 'Demander à Tricobot de préparer cette semaine'}
+    >
       <TricobotMascot className="h-6 w-6 mr-1" />
-      Faire le planning
+      {ajuster ? 'Ajuster le planning' : 'Faire le planning'}
     </Button>
   )
 }
@@ -96,6 +127,8 @@ export function FairePlanningDialog({
   numeroSemaine,
   derniereInstruction,
   nbDesiderata,
+  arrets,
+  ajuster = false,
   onClose,
   onDone,
 }: {
@@ -105,24 +138,28 @@ export function FairePlanningDialog({
   numeroSemaine: number
   derniereInstruction: string
   nbDesiderata: number
+  arrets: ArretVu[]
+  /** « Ajuster le planning »: the week has créneaux, Tricobot adjusts it. */
+  ajuster?: boolean
   onClose: () => void
   onDone: () => void
 }) {
   const [instructions, setInstructions] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // Prefilled with the last instructions: what stays true carries over.
+  // « Faire »: prefilled with the last instructions, what stays true carries
+  // over. « Ajuster »: empty, those are already in the week; Isa says what changed.
   useEffect(() => {
     if (open) {
-      setInstructions(derniereInstruction)
+      setInstructions(ajuster ? '' : derniereInstruction)
       setError(null)
     }
-  }, [open, derniereInstruction])
+  }, [open, derniereInstruction, ajuster])
 
   const lancer = useMutation({
     mutationFn: () =>
       apiFetch<TricobotRun>('/planning-atelier/tricobot', {
         method: 'POST',
-        body: JSON.stringify({ semaine, instructions: instructions.trim() }),
+        body: JSON.stringify({ semaine, instructions: instructions.trim(), ...(ajuster ? { ajuster: true } : {}) }),
       }),
     onSuccess: onDone,
     onError: (e) => setError(messageDe(e)),
@@ -132,18 +169,32 @@ export function FairePlanningDialog({
     <Dialog open={open} onOpenChange={(o) => { if (!o && !lancer.isPending) onClose() }}>
       <DialogContent className="max-w-lg" onClose={() => { if (!lancer.isPending) onClose() }}>
         <DialogHeader>
-          <DialogTitle>Faire le planning — semaine {numeroSemaine}</DialogTitle>
+          <DialogTitle>
+            {ajuster ? 'Ajuster le planning' : 'Faire le planning'} — semaine {numeroSemaine}
+          </DialogTitle>
         </DialogHeader>
         <div className="mt-4 space-y-3">
-          <TricobotBulle titre="Je prépare la semaine ?">
-            Je continue le roulement des dernières semaines
-            {nbDesiderata > 0
-              ? ` et je tiens compte des ${nbDesiderata} desiderata de la semaine`
-              : ' (aucun desiderata cette semaine)'}
-            . Dis-moi ce qui change : je ne devine pas une équipe de nuit ni un passage en 8 h.
-          </TricobotBulle>
+          {ajuster ? (
+            <TricobotBulle titre="J’ajuste la semaine ?">
+              Je repars du planning tel qu’il est et je ne change que ce qui doit changer, à partir de demain : les
+              jours passés ne bougent pas.
+              {nbDesiderata > 0 && ` Je tiens compte des ${nbDesiderata} desiderata de la semaine.`} Dis-moi ce qui a
+              changé.
+            </TricobotBulle>
+          ) : (
+            <TricobotBulle titre="Je prépare la semaine ?">
+              Je continue le roulement des dernières semaines
+              {nbDesiderata > 0
+                ? ` et je tiens compte des ${nbDesiderata} desiderata de la semaine`
+                : ' (aucun desiderata cette semaine)'}
+              . Dis-moi ce qui change : je ne devine pas une équipe de nuit ni un passage en 8 h.
+            </TricobotBulle>
+          )}
+          {arrets.length > 0 && <ArretsLigne arrets={arrets} prefixe="Je vois dans RH, et je ne planifie pas :" />}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Consignes pour cette semaine</label>
+            <label className="text-xs font-medium text-muted-foreground">
+              {ajuster ? 'Ce qui a changé' : 'Consignes pour cette semaine'}
+            </label>
             <textarea
               rows={4}
               autoFocus
@@ -151,10 +202,18 @@ export function FairePlanningDialog({
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
               disabled={lancer.isPending}
-              placeholder="Ex. : on remet une équipe de nuit, journées de 8 h ; Olivier en congés."
+              placeholder={
+                ajuster
+                  ? 'Ex. : baisse d’activité, Anaïs de 13 h à 20 h toute la semaine au lieu de 14 h à 21 h.'
+                  : 'Ex. : on remet une équipe de nuit, journées de 8 h ; Olivier en congés.'
+              }
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-y"
             />
-            <p className="text-[11px] text-muted-foreground">Vide : il continue comme les semaines précédentes.</p>
+            <p className="text-[11px] text-muted-foreground">
+              {ajuster
+                ? 'Vide : il ne tient compte que des arrêts de travail et des desiderata.'
+                : 'Vide : il continue comme les semaines précédentes.'}
+            </p>
           </div>
           {error && (
             <p className="text-sm text-destructive flex items-start gap-1.5">
@@ -169,11 +228,30 @@ export function FairePlanningDialog({
           </Button>
           <Button onClick={() => lancer.mutate()} disabled={lancer.isPending}>
             {lancer.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            {lancer.isPending ? 'Tricobot prépare la semaine…' : 'Faire le planning'}
+            {lancer.isPending
+              ? ajuster
+                ? 'Tricobot ajuste la semaine…'
+                : 'Tricobot prépare la semaine…'
+              : ajuster
+                ? 'Ajuster le planning'
+                : 'Faire le planning'}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The week's arrêts de travail, in one neutral line: nothing for Malterre to
+ *  do (RH recorded it, Tricobot takes it into account). */
+function ArretsLigne({ arrets, prefixe }: { arrets: ArretVu[]; prefixe: string }) {
+  return (
+    <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+      <Stethoscope className="h-3.5 w-3.5 flex-shrink-0 mt-px" />
+      <span>
+        {prefixe} <span className="text-foreground">{arrets.map(arretTexte).join(' · ')}</span>
+      </span>
+    </p>
   )
 }
 
@@ -197,7 +275,7 @@ export function TricobotBandeau({ semaine, run }: { semaine: string; run: Tricob
     onError: (e) => setError(messageDe(e)),
   })
 
-  const auteur = `Préparé par Tricobot le ${fmtDateHeure(run.createdAt)}${run.lancePar ? ` à la demande de ${run.lancePar}` : ''}`
+  const auteur = `${run.ajustement ? 'Ajusté' : 'Préparé'} par Tricobot le ${fmtDateHeure(run.createdAt)}${run.lancePar ? ` à la demande de ${run.lancePar}` : ''}`
 
   // Validated: one line, the verdict.
   if (run.evaluation) {
@@ -244,7 +322,7 @@ export function TricobotBandeau({ semaine, run }: { semaine: string; run: Tricob
       <TricobotMascot className="h-12 w-12 flex-shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-baseline gap-2 flex-wrap">
-          <p className="text-sm font-semibold">Planning préparé par Tricobot</p>
+          <p className="text-sm font-semibold">{run.ajustement ? 'Planning ajusté par Tricobot' : 'Planning préparé par Tricobot'}</p>
           <p className="text-[11px] text-muted-foreground">{auteur}</p>
         </div>
         {run.equipes.length > 0 && (
@@ -258,6 +336,26 @@ export function TricobotBandeau({ semaine, run }: { semaine: string; run: Tricob
           </p>
         )}
         {run.explication && <p className="text-sm text-foreground/80">{run.explication}</p>}
+        {run.ajustement && (
+          <div className="text-xs">
+            {run.ajustement.changements.length === 0 ? (
+              <p className="text-muted-foreground">Rien n’avait besoin de changer.</p>
+            ) : (
+              <details>
+                <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                  {run.ajustement.changements.length} créneau{run.ajustement.changements.length > 1 ? 'x' : ''} changé
+                  {run.ajustement.changements.length > 1 ? 's' : ''}
+                </summary>
+                <div className="mt-1 space-y-0.5">
+                  {run.ajustement.changements.map((c) => (
+                    <p key={c} className="tabular-nums">{c}</p>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
+        )}
+        {run.arrets.length > 0 && <ArretsLigne arrets={run.arrets} prefixe="Arrêts de travail (RH) :" />}
         {run.attention.length > 0 && (
           <ul className="space-y-0.5">
             {run.attention.map((a) => (
