@@ -364,6 +364,11 @@ d'ETM** (`@etm/pages/AgentsIa`, `@etm/pages/Automates`), la seule différence es
   bouton Tricobot « Faire le planning » d'Atelier › Planning sur une semaine vide, consignes d'Isa,
   semaine écrite puis « Valider le planning » = son retour. ⚠️ À l'arrêt par défaut : le passer **En
   service** dans Agents IA, sinon le bouton n'apparaît pas. Dossier `claude_doc/atelier-planning.md`.
+- **« Ajuster le planning » (LIVA #1444)** sur une semaine déjà planifiée : ⚠️ une **proposition**, rien
+  d'écrit avant « Accepter » / « Modifier » (« Refuser » et « Demander autre chose » demandent pourquoi) ;
+  rien avant demain ne bouge ; Tricobot lit les **arrêts RH** des fiches reliées (dates seules, la grille et
+  le PDF écrivent « Arrêt de travail », **jamais la nature**) et une ligne rouge signale un absent encore
+  planifié. Dossier `claude_doc/atelier-planning.md`.
 - Droits `edit_agents_ia` / `evaluer_agents_ia` du **store TRM** (`permission-keys-trm.ts`),
   vérifiés sur chaque écriture des montages TRM.
 
