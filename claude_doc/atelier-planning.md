@@ -40,17 +40,29 @@ Isa clique « Faire le planning » sur une semaine vide et tape ses consignes (n
   service (Agents IA). L'API refuse aussi une semaine non vide (409 `semaine_deja_planifiee`) :
   « Faire » ne remplace jamais un planning, c'est le rôle d'« Ajuster » ci-dessous.
 - **« Ajuster le planning » (LIVA #1444, 2026-12-09)** : même bouton sur une semaine **déjà
-  planifiée** qui a encore un jour après aujourd'hui (`POST /tricobot` avec `ajuster: true`).
-  Tricobot reçoit la semaine **telle qu'elle est** (retouches d'Isa comprises) et ne change que ce
-  qu'imposent les nouvelles consignes, les arrêts RH et les desiderata. ⚠️ **Rien avant demain ne
-  bouge** (`premierJourAjustable`, `fusionAjustement` : le code recopie les jours passés quoi que
-  le modèle réponde) ; rien n'est écrit avant la réponse du modèle, et seules les lignes changées
-  sont réécrites. Garde-fou : un bonnetier changé **sans raison** (ni nommé par la consigne, ni en
-  arrêt, ni desiderata, ni coéquipier de l'un d'eux) renvoie la grille une fois, puis point
-  d'attention (`changesSansRaison` ; une consigne qui ne nomme personne vaut pour tous, pas de
-  contrôle). Consignes **vides** à l'ouverture (celles d'avant sont déjà dans la semaine). Le run
-  porte `ajustement { de, premier, changements }`, le bandeau dit « ajusté » et liste les
-  changements ; la validation reste la même (l'ancien run non validé compte réussite par défaut).
+  planifiée** qui a encore un jour après aujourd'hui, avec un **pourquoi obligatoire**
+  (`POST /tricobot` `ajuster: true`). ⚠️ **Un ajustement est une PROPOSITION, rien n'est écrit**
+  (décision Vincent) : run `statut 'simule'` + `resultat.proposition.etat 'en_attente'` (pas de
+  nouveau statut : la console Agents IA d'admin-malterre liste les statuts en dur). La grille
+  montre les cellules proposées (ancien barré, nouveau en pointillé) et le bandeau offre
+  **Accepter** (écrit, réussite), **Modifier** (écrit, puis retouches à la main : « Valider le
+  planning » demande pourquoi), **Demander autre chose** (pourquoi → échec de cette proposition +
+  nouvelle proposition qui reçoit l'ancienne et la remarque) et **Refuser** (pourquoi → échec, rien
+  écrit). Routes `/tricobot/:id/accepter|refuser|redemander`.
+  Tricobot part de la semaine **telle qu'elle est** et ne change que ce qu'imposent le pourquoi,
+  les arrêts RH et les desiderata. ⚠️ **Rien avant demain ne bouge** (`premierJourAjustable`,
+  `fusionAjustement`) ; accepter **revérifie que la grille n'a pas bougé** depuis la proposition
+  (409 `semaine_modifiee`) et n'écrit qu'à partir de demain au moment de l'acceptation. Garde-fou :
+  un bonnetier changé **sans raison** (ni nommé, ni en arrêt, ni desiderata, ni coéquipier de l'un
+  d'eux) renvoie la grille une fois, puis point d'attention (`changesSansRaison` ; un pourquoi qui
+  ne nomme personne vaut pour tous). Le pourquoi d'un ajustement n'est jamais repris comme consigne
+  pré-remplie de « Faire le planning ».
+- **Conflits, repérés par le code (pas de modèle)** : `GET /tricobot` renvoie `conflits` — un
+  bonnetier encore planifié, à partir de demain, un jour de son arrêt RH ou sur **toute** la durée
+  d'une absence desiderata (un rendez-vous au milieu d'une équipe n'en est pas un). **Ligne rouge**
+  (règle rouge = à faire maintenant) avec « Voir la proposition de Tricobot », qui lance la
+  proposition sans pourquoi (la raison est le conflit). Tricobot ne tourne jamais tout seul
+  (décision du 2026-10-21 maintenue, choix de Vincent du 2026-12-09).
 - **Arrêts de travail RH (LIVA #1444)** : Tricobot lit les arrêts des fiches RH **reliées à un
   bonnetier** (`arretsDesBonnetiers`, dates seules, jamais la nature ni la note) dans les deux
   modes, et le code **retire** tout créneau tombé sur un jour d'arrêt (`retirerArrets`). RH

@@ -28,8 +28,11 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import {
   FairePlanningBouton,
   FairePlanningDialog,
+  ConflitsLigne,
+  PropositionBandeau,
   TricobotBandeau,
   useTricobotSemaine,
+  type CelluleProposee,
 } from '@/components/planning/TricobotPlanning'
 
 // Atelier › Planning — weekly bonnetier schedule grid (legacy FI_Planning_Atelier).
@@ -272,7 +275,15 @@ export function AtelierPlanning() {
     semaineVide && from >= fmtLocalDate(sundayOf(new Date())) && !!tricobot && tricobot.mode !== 'off'
   // « Ajuster le planning » (LIVA #1444): a planned week with a day left after
   // today (the API changes nothing before tomorrow).
-  const peutAjusterPlanning = !semaineVide && !!entries && !!bonnetiers && to > today && !!tricobot && tricobot.mode !== 'off'
+  const proposition = tricobot?.proposition ?? null
+  const peutAjusterPlanning =
+    !semaineVide && !!entries && !!bonnetiers && to > today && !!tricobot && tricobot.mode !== 'off' && !proposition
+  // The pending proposal's changed cells, drawn over the grid until Isa answers.
+  const celluleProposee = useMemo(() => {
+    const map = new Map<string, CelluleProposee>()
+    for (const c of proposition?.cellules ?? []) map.set(`${c.IDbonnetier}|${c.date}`, c)
+    return map
+  }, [proposition])
 
   const { data: desiderataEnCours } = useQuery<Desiderata[]>({
     queryKey: ['atelier-desiderata', 'encours'],
@@ -376,7 +387,14 @@ export function AtelierPlanning() {
         </Button>
       </div>
 
-      {tricobot?.run && !semaineVide && <TricobotBandeau semaine={from} run={tricobot.run} />}
+      {proposition ? (
+        <PropositionBandeau semaine={from} proposition={proposition} />
+      ) : (
+        <>
+          {!!tricobot?.conflits.length && tricobot.mode !== 'off' && <ConflitsLigne semaine={from} conflits={tricobot.conflits} />}
+          {tricobot?.run && !semaineVide && <TricobotBandeau semaine={from} run={tricobot.run} />}
+        </>
+      )}
 
       {/* Grid card */}
       <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border/60 bg-white shadow-sm overflow-hidden">
@@ -456,9 +474,30 @@ export function AtelierPlanning() {
                       </td>
                       {days.map((d) => {
                         const entry = entryByCell.get(`${b.IDbonnetier}|${d}`)
+                        const propose = celluleProposee.get(`${b.IDbonnetier}|${d}`)
                         return (
                           <td key={d} className={cn('p-1.5 text-center', d === today && 'bg-accent/[0.04]')}>
-                            {entry ? (
+                            {propose ? (
+                              // Tricobot's proposal for this cell, not written yet: the old
+                              // créneau struck through, the new one in a dashed frame.
+                              <div
+                                className="w-full rounded-md border-2 border-dashed border-accent bg-accent/10 px-1 py-0.5 text-[11px] tabular-nums whitespace-nowrap leading-tight"
+                                title="Proposition de Tricobot, en attente de ta réponse"
+                              >
+                                {propose.avant && (
+                                  <div className="line-through text-muted-foreground">
+                                    {propose.avant.debut} - {propose.avant.fin}
+                                  </div>
+                                )}
+                                {propose.apres ? (
+                                  <div className="font-semibold text-foreground">
+                                    {propose.apres.debut} - {propose.apres.fin}
+                                  </div>
+                                ) : (
+                                  <div className="font-semibold text-destructive">Retiré</div>
+                                )}
+                              </div>
+                            ) : entry ? (
                               <div
                                 role="button"
                                 tabIndex={0}

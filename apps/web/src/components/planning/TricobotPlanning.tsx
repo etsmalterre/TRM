@@ -12,13 +12,17 @@
 // verdict).
 //
 // « Ajuster le planning » (LIVA #1444): on a week that already has créneaux,
-// Tricobot starts from the week as it stands and changes only what Isa's new
-// instructions, an arrêt de travail recorded in RH or a desiderata require,
-// from tomorrow on. The days already gone never move.
+// Tricobot starts from the week as it stands and PROPOSES the changes Isa's why,
+// an arrêt de travail recorded in RH or a desiderata require, from tomorrow on.
+// Nothing is written until she answers: Accepter, Modifier (accept, then
+// retouch by hand: « Valider le planning » asks why), Demander autre chose or
+// Refuser (both with her why). The proposal shows in the grid meanwhile.
+// When the code itself sees the week is wrong (someone planned on an arrêt or
+// a whole desiderata absence), a red line says so and offers the proposal.
 
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Stethoscope } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, Loader2, MessageSquare, Pencil, Stethoscope, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -60,7 +64,21 @@ export interface TricobotSemaine {
   /** The week's arrêts de travail read from RH (what Tricobot will see). */
   arrets: ArretVu[]
   run: TricobotRun | null
+  /** An adjustment waiting for Isa's answer (nothing written yet). */
+  proposition: PropositionVue | null
+  /** What makes the planned week wrong now, seen by the code: red, to adjust. */
+  conflits: string[]
 }
+
+/** A cell the proposal changes: the créneau before (null = none) and after (null = removed). */
+export interface CelluleProposee {
+  IDbonnetier: number
+  date: string
+  avant: { debut: string; fin: string } | null
+  apres: { debut: string; fin: string } | null
+}
+
+export type PropositionVue = TricobotRun & { cellules: CelluleProposee[] }
 
 const EQUIPE_LABEL: Record<EquipeCode, string> = { M: 'Matin', A: 'Après-midi', N: 'Nuit' }
 
@@ -175,11 +193,10 @@ export function FairePlanningDialog({
         </DialogHeader>
         <div className="mt-4 space-y-3">
           {ajuster ? (
-            <TricobotBulle titre="J’ajuste la semaine ?">
-              Je repars du planning tel qu’il est et je ne change que ce qui doit changer, à partir de demain : les
-              jours passés ne bougent pas.
-              {nbDesiderata > 0 && ` Je tiens compte des ${nbDesiderata} desiderata de la semaine.`} Dis-moi ce qui a
-              changé.
+            <TricobotBulle titre="Pourquoi ajuster la semaine ?">
+              Je repars du planning tel qu’il est et je te propose seulement ce qui doit changer, à partir de demain.
+              Rien n’est écrit avant que tu acceptes.
+              {nbDesiderata > 0 && ` Je tiens compte des ${nbDesiderata} desiderata de la semaine.`}
             </TricobotBulle>
           ) : (
             <TricobotBulle titre="Je prépare la semaine ?">
@@ -193,7 +210,7 @@ export function FairePlanningDialog({
           {arrets.length > 0 && <ArretsLigne arrets={arrets} prefixe="Je vois dans RH, et je ne planifie pas :" />}
           <div className="space-y-1">
             <label className="text-xs font-medium text-muted-foreground">
-              {ajuster ? 'Ce qui a changé' : 'Consignes pour cette semaine'}
+              {ajuster ? 'Pourquoi ajuster' : 'Consignes pour cette semaine'}
             </label>
             <textarea
               rows={4}
@@ -211,7 +228,7 @@ export function FairePlanningDialog({
             />
             <p className="text-[11px] text-muted-foreground">
               {ajuster
-                ? 'Vide : il ne tient compte que des arrêts de travail et des desiderata.'
+                ? 'Obligatoire : Tricobot ne change que ce que ta raison, les arrêts et les desiderata imposent.'
                 : 'Vide : il continue comme les semaines précédentes.'}
             </p>
           </div>
@@ -226,14 +243,14 @@ export function FairePlanningDialog({
           <Button variant="outline" onClick={onClose} disabled={lancer.isPending}>
             Annuler
           </Button>
-          <Button onClick={() => lancer.mutate()} disabled={lancer.isPending}>
+          <Button onClick={() => lancer.mutate()} disabled={lancer.isPending || (ajuster && !instructions.trim())}>
             {lancer.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
             {lancer.isPending
               ? ajuster
-                ? 'Tricobot ajuste la semaine…'
+                ? 'Tricobot prépare sa proposition…'
                 : 'Tricobot prépare la semaine…'
               : ajuster
-                ? 'Ajuster le planning'
+                ? 'Voir la proposition'
                 : 'Faire le planning'}
           </Button>
         </DialogFooter>
@@ -252,6 +269,213 @@ function ArretsLigne({ arrets, prefixe }: { arrets: ArretVu[]; prefixe: string }
         {prefixe} <span className="text-foreground">{arrets.map(arretTexte).join(' · ')}</span>
       </span>
     </p>
+  )
+}
+
+// ── Red line: the planned week is wrong now ──────────────
+
+/** Red (Vincent's rule): Malterre must act, someone absent is still planned.
+ *  Each line says what to do; the button asks Tricobot for his proposal. */
+export function ConflitsLigne({ semaine, conflits }: { semaine: string; conflits: string[] }) {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const proposer = useMutation({
+    mutationFn: () =>
+      apiFetch<PropositionVue>('/planning-atelier/tricobot', {
+        method: 'POST',
+        body: JSON.stringify({ semaine, instructions: '', ajuster: true }),
+      }),
+    onSuccess: () => {
+      setError(null)
+      queryClient.invalidateQueries({ queryKey: tricobotKey(semaine) })
+    },
+    onError: (e) => setError(messageDe(e)),
+  })
+  return (
+    <div className="flex-shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 flex items-center gap-3">
+      <AlertCircle className="h-4 w-4 flex-shrink-0 text-destructive" />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        {conflits.map((c) => (
+          <p key={c} className="text-sm text-destructive">{c}</p>
+        ))}
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </div>
+      <Button size="sm" variant="outline" className="h-8 pl-1 flex-shrink-0" disabled={proposer.isPending} onClick={() => proposer.mutate()}>
+        {proposer.isPending ? <Loader2 className="h-3.5 w-3.5 mx-1.5 animate-spin" /> : <TricobotMascot className="h-6 w-6 mr-1" />}
+        {proposer.isPending ? 'Tricobot prépare sa proposition…' : 'Voir la proposition de Tricobot'}
+      </Button>
+    </div>
+  )
+}
+
+// ── Band of a proposal waiting for Isa ───────────────────
+
+type Reponse = 'refuser' | 'redemander'
+
+export function PropositionBandeau({ semaine, proposition }: { semaine: string; proposition: PropositionVue }) {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const [reponse, setReponse] = useState<Reponse | null>(null)
+  const done = () => {
+    setError(null)
+    setReponse(null)
+    queryClient.invalidateQueries({ queryKey: ['atelier-planning'] })
+    queryClient.invalidateQueries({ queryKey: ['atelier-tricobot'] })
+  }
+  const accepter = useMutation({
+    mutationFn: (modifier: boolean) =>
+      apiFetch(`/planning-atelier/tricobot/${proposition.id}/accepter`, { method: 'POST', body: JSON.stringify({ modifier }) }),
+    onSuccess: done,
+    onError: (e) => setError(messageDe(e)),
+  })
+  const repondre = useMutation({
+    mutationFn: ({ r, pourquoi }: { r: Reponse; pourquoi: string }) =>
+      apiFetch(`/planning-atelier/tricobot/${proposition.id}/${r}`, { method: 'POST', body: JSON.stringify({ pourquoi }) }),
+    onSuccess: done,
+    onError: (e) => setError(messageDe(e)),
+  })
+  const busy = accepter.isPending || repondre.isPending
+  const changements = proposition.ajustement?.changements ?? []
+
+  return (
+    <div className="flex-shrink-0 rounded-lg border border-accent/40 bg-accent/[0.08] p-3 flex items-start gap-3">
+      <TricobotMascot className="h-12 w-12 flex-shrink-0" />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <p className="text-sm font-semibold">Tricobot propose un ajustement</p>
+          <p className="text-[11px] text-muted-foreground">
+            le {fmtDateHeure(proposition.createdAt)}
+            {proposition.lancePar ? ` à la demande de ${proposition.lancePar}` : ''} · rien n’est encore écrit
+          </p>
+        </div>
+        {proposition.instructions && (
+          <p className="text-[11px] text-muted-foreground">Pourquoi : « {proposition.instructions} »</p>
+        )}
+        {proposition.explication && <p className="text-sm text-foreground/80">{proposition.explication}</p>}
+        {changements.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Rien n’a besoin de changer.</p>
+        ) : (
+          <div className="text-xs space-y-0.5">
+            {changements.map((c) => (
+              <p key={c} className="tabular-nums">{c}</p>
+            ))}
+          </div>
+        )}
+        {proposition.arrets.length > 0 && <ArretsLigne arrets={proposition.arrets} prefixe="Arrêts de travail (RH) :" />}
+        {proposition.attention.length > 0 && (
+          <ul className="space-y-0.5">
+            {proposition.attention.map((a) => (
+              <li key={a} className="text-xs text-amber-800 flex items-start gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 mt-px" />
+                {a}
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && !reponse && <p className="text-xs text-destructive">{error}</p>}
+      </div>
+      <div className="flex-shrink-0 flex flex-col items-stretch gap-1 w-48">
+        <Button size="sm" disabled={busy} onClick={() => accepter.mutate(false)}>
+          {accepter.isPending && !accepter.variables ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1.5" />}
+          Accepter
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          title="Accepter la proposition, puis la retoucher dans la grille : « Valider le planning » te demandera pourquoi"
+          onClick={() => accepter.mutate(true)}
+        >
+          {accepter.isPending && accepter.variables ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Pencil className="h-3.5 w-3.5 mr-1.5" />}
+          Modifier
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { setError(null); setReponse('redemander') }}>
+          <MessageSquare className="h-3.5 w-3.5 mr-1.5" />
+          Demander autre chose
+        </Button>
+        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => { setError(null); setReponse('refuser') }}>
+          <X className="h-3.5 w-3.5 mr-1.5" />
+          Refuser
+        </Button>
+      </div>
+      <PourquoiDialog
+        reponse={reponse}
+        isPending={repondre.isPending}
+        error={error}
+        onClose={() => { if (!repondre.isPending) setReponse(null) }}
+        onConfirm={(pourquoi) => reponse && repondre.mutate({ r: reponse, pourquoi })}
+      />
+    </div>
+  )
+}
+
+/** One question: why refuse, or what else to ask. */
+function PourquoiDialog({
+  reponse,
+  isPending,
+  error,
+  onClose,
+  onConfirm,
+}: {
+  reponse: Reponse | null
+  isPending: boolean
+  error: string | null
+  onClose: () => void
+  onConfirm: (pourquoi: string) => void
+}) {
+  const [pourquoi, setPourquoi] = useState('')
+  useEffect(() => {
+    if (reponse) setPourquoi('')
+  }, [reponse])
+  const redemander = reponse === 'redemander'
+  return (
+    <Dialog open={reponse !== null} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="max-w-lg" onClose={onClose}>
+        <DialogHeader>
+          <DialogTitle>{redemander ? 'Demander autre chose à Tricobot' : 'Refuser la proposition'}</DialogTitle>
+        </DialogHeader>
+        <div className="mt-4 space-y-3">
+          <TricobotBulle titre={redemander ? 'Qu’est-ce que je dois changer ?' : 'Pourquoi tu la refuses ?'}>
+            {redemander
+              ? 'Je refais ma proposition en partant de ta remarque, et je m’en souviens pour la suite.'
+              : 'Le planning reste tel qu’il est. Je m’en sers pour mieux proposer la prochaine fois.'}
+          </TricobotBulle>
+          <textarea
+            rows={3}
+            autoFocus
+            maxLength={2000}
+            value={pourquoi}
+            onChange={(e) => setPourquoi(e.target.value)}
+            disabled={isPending}
+            placeholder={
+              redemander
+                ? 'Ex. : va plus loin, mets aussi Daunovan de 13 h à 20 h pour garder le binôme.'
+                : 'Ex. : Marie revient finalement jeudi, on garde la semaine.'
+            }
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+          />
+          {error && (
+            <p className="text-sm text-destructive flex items-start gap-1.5">
+              <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+              {error}
+            </p>
+          )}
+        </div>
+        <DialogFooter className="mt-4">
+          <Button variant="outline" onClick={onClose} disabled={isPending}>
+            Annuler
+          </Button>
+          <Button
+            variant={redemander ? 'default' : 'destructive'}
+            disabled={isPending || !pourquoi.trim()}
+            onClick={() => onConfirm(pourquoi.trim())}
+          >
+            {isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+            {redemander ? (isPending ? 'Tricobot refait sa proposition…' : 'Demander') : 'Refuser'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -295,7 +519,9 @@ export function TricobotBandeau({ semaine, run }: { semaine: string; run: Tricob
               {run.evaluation.commentaire && <span className="text-foreground"> — {run.evaluation.commentaire}</span>}
             </>
           ) : (
-            <span className="font-semibold text-emerald-700">Planning de Tricobot validé tel quel</span>
+            <span className="font-semibold text-emerald-700">
+              {run.ajustement ? 'Ajustement de Tricobot accepté tel quel' : 'Planning de Tricobot validé tel quel'}
+            </span>
           )}
           <span className="text-muted-foreground"> · {run.evaluation.par}, le {fmtDateHeure(run.evaluation.le)}</span>
         </span>
