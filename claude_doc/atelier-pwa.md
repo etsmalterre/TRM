@@ -276,6 +276,14 @@ est ouverte au large n'est pas l'affaire du bonnetier, **savoir quoi faire quand
 arrive, si**. Donc ni phrase automatique, ni pastille « Ouvert au large » sur le poste (les
 deux envisagées, écartées) : la règle se déclenche sur l'événement.
 
+- ⚠️ **Le rail ne vaut que pour une maille LONGUE** (2026-12-10, LIVA #1455, Nicolas) :
+  celle qui est déjà partie dans le rouleau, taille **« Plus de 3m » ou « Toute la pièce »**
+  (`MAILLE_LONGUE_A_PARTIR_DE_CM = 300`, servi dans `maille.a_partir_de_cm`). « Maille »
+  demande donc **toujours sa taille d'abord** ; en dessous de 3 m c'est une maille ordinaire,
+  déclarée avec sa longueur et réparée sur-le-champ, comme sur tout OF. Elle **ne compte pas**
+  dans le rang 1ʳᵉ / 2ᵉ (`compteDansLeRail` : taille ≥ 300, ou une ligne écrite par le rail —
+  la coupée a `taille_cm = 0`). La première version (#1395) supprimait les tailles et rendait
+  les petites mailles insaisissables : ne pas y revenir.
 - **Une seule source : `ETM/apps/api/src/lib/maille-ouvert-large-trm.ts`** (pur, testé) — le
   seuil (`MAX_MAILLES_COULEES_PAR_PIECE = 1`), les deux conduites, **tous les textes** et ce
   que la ligne de défaut porte. Le téléphone n'en épelle aucun.
@@ -285,7 +293,7 @@ deux envisagées, écartées) : la règle se déclenche sur l'événement.
   (`ordre_fabrication.ouvert_visiteuse`, pas celle de la référence), une pièce ouverte, et le
   nombre de mailles déjà déclarées sur cette pièce **par n'importe quel terminal**
   (`countMailles`, lu seulement sur un OF ouvert au large).
-- **`DefautSheet`** : « Maille » choisie avec un `maille` non nul → **plus de tailles**, un
+- **`DefautSheet`** : « Maille » + une taille longue avec un `maille` non nul → un
   encart (navy « laisser couler », ambre « couper ») et le bouton d'engagement prend le nom
   du geste : « Laisser couler la maille » / « Couper le rouleau ». ⚠️ L'encart n'est **pas**
   le bandeau rouge §46, réservé à ce qu'une personne a écrit pour CET OF.

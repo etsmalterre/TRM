@@ -191,8 +191,10 @@ depuis un téléphone enrôlé. API `ETM/apps/api/src/routes/atelier.ts`, réuti
   est la spec **bonnetier** (instantané du 24/03/2026) et ⚠️ **`Android\gen\Compile\` est
   le build RÉGLEUR** (`Appli_Regleur`, 25/05/2026, avec `FEN_Reglage_Machine` et
   `FEN_Historique`) — les blocs `<COMPILE SI Appli_Regleur>` du build bonnetier sont vides.
-- **Maille sur un OF ouvert au large = un rail, pas une consigne** (2026-11-26, LIVA #1395) :
-  « Maille » n'y demande plus de longueur — 1ʳᵉ de la pièce « Laisser couler la maille »
+- **Maille LONGUE sur un OF ouvert au large = un rail, pas une consigne** (2026-11-26, LIVA #1395) :
+  « Maille » demande toujours sa taille ; ⚠️ **seules « Plus de 3m » / « Toute la pièce »
+  prennent le rail** (LIVA #1455, une petite maille se déclare et se répare comme partout, et
+  ne compte pas) — 1ʳᵉ longue de la pièce « Laisser couler la maille »
   (écrite déjà récupérée, « Maille coulée » au visitage), 2ᵉ « Couper le rouleau » puis la
   confirmation Fin de pièce s'ouvre seule (jamais « Terminer OF »). ⚠️ Règle, seuil et textes
   dans **un** fichier de l'API (`lib/maille-ouvert-large-trm.ts`), servis sur

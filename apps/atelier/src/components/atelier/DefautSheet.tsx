@@ -10,11 +10,13 @@
 // `title` names why it is disabled (§45.3) and a refusal renders inline, inside
 // the sheet, which stays open so nothing typed is lost.
 //
-// « Maille » on an OF opened at width (2026-11-26, LIVA #1395) asks no length:
-// the roll is slit open before it ships, so the first maille of a piece is left
-// to run — the roll is opened along it — and a second one means cutting the
-// roll. The sheet then shows that step in place of the sizes and its commit
-// button names it (`maille`, served with the OF: the rule and its wording are
+// A LONG « Maille » on an OF opened at width (2026-11-26, LIVA #1395): the
+// roll is slit open before it ships, so the first long maille of a piece is
+// left to run — the roll is opened along it — and a second one means cutting
+// the roll. « Maille » still asks its size first (LIVA #1455): a short one is
+// declared and repaired as on any OF; from « Plus de 3m » up
+// (`maille.a_partir_de_cm`) the sheet shows the step and its commit button
+// names it (`maille`, served with the OF: the rule and its wording are
 // the API's, lib/maille-ouvert-large-trm.ts). It is the workshop's standing
 // rule, which is why it lives here and not in every OF's consigne.
 import { useState } from 'react'
@@ -36,7 +38,8 @@ export function DefautSheet({
   metier: string
   piece: number
   lookups: LookupsDefauts | undefined
-  /** The guided step for a maille on this piece, or null to ask a length. */
+  /** The guided step for a long maille on this piece, or null when only a
+   *  length is asked. */
   maille: GuideMaille | null
   enCours: boolean
   /** A reason the band cannot write at all (nobody identified), or null. */
@@ -51,15 +54,18 @@ export function DefautSheet({
   const unite = type ? lookups?.types.find((t) => t.type === type)?.unite ?? null : null
   // Read from the prop on every render: the OF is polled, so if another phone
   // declares a maille on this piece the step changes under the open sheet.
-  const guide = type === 'Maille' ? maille : null
+  // The step needs a long size picked first; a short maille is an ordinary
+  // defect, written with its length (LIVA #1455).
+  const tailleCm = taille !== null ? lookups?.tailles[taille - 1]?.taille_cm ?? null : null
+  const guide =
+    type === 'Maille' && maille && tailleCm !== null && tailleCm >= maille.a_partir_de_cm ? maille : null
 
   // One branch per precondition, so the disabled button always says why.
   const empeche = ((): string | null => {
     if (bloque) return bloque
     if (!type) return 'Choisissez le type de défaut.'
-    // Only cm-types carry a size — the legacy's own rule. A guided maille
-    // carries none: its step is the answer.
-    if (!guide && unite === 'cm' && taille === null) return 'Choisissez la taille du défaut.'
+    // Only cm-types carry a size — the legacy's own rule.
+    if (unite === 'cm' && taille === null) return 'Choisissez la taille du défaut.'
     if (enCours) return 'Enregistrement en cours…'
     return null
   })()
@@ -96,6 +102,19 @@ export function DefautSheet({
           ))}
         </Groupe>
 
+        {unite === 'cm' && (
+          <Groupe titre="Taille">
+            {lookups?.tailles.map((t, i) => (
+              <Chip
+                key={t.label}
+                label={t.label}
+                actif={taille === i + 1}
+                onClick={() => setTaille(taille === i + 1 ? null : i + 1)}
+              />
+            ))}
+          </Groupe>
+        )}
+
         {guide && (
           // An instruction for the hands, but not a consigne: the red callout
           // (§46) stays for what a person wrote about THIS OF. Navy while the
@@ -114,19 +133,6 @@ export function DefautSheet({
               <p className="text-base mt-1">{guide.consigne}</p>
             </div>
           </div>
-        )}
-
-        {!guide && unite === 'cm' && (
-          <Groupe titre="Taille">
-            {lookups?.tailles.map((t, i) => (
-              <Chip
-                key={t.label}
-                label={t.label}
-                actif={taille === i + 1}
-                onClick={() => setTaille(taille === i + 1 ? null : i + 1)}
-              />
-            ))}
-          </Groupe>
         )}
 
         {erreur && (

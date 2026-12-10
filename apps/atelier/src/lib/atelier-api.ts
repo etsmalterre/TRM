@@ -184,6 +184,9 @@ export interface GuideMaille {
   bouton: string
   /** The roll is cut: go on to the fin de pièce confirmation once recorded. */
   puis_fin_de_piece: boolean
+  /** The step applies from this size up (`TailleDefaut.taille_cm`, « Plus de
+   *  3m »); a shorter maille is declared with its length (LIVA #1455). */
+  a_partir_de_cm: number
 }
 
 export interface OfContexte {
