@@ -11,6 +11,7 @@ import { useHeaderActionsSlot } from '@/contexts/HeaderActionsContext'
 import { useSubmenuFilter } from '@/hooks/useSubmenuFilter'
 import { TicketModal } from '@/components/tickets/TicketModal'
 import { useTicketNotifications } from '@/components/tickets/useTicketNotifications'
+import { fitScreenshot } from '@/components/tickets/screenshot'
 import { useDashboardTabs } from '@/components/dashboard/useDashboardLayout'
 import { dashboardHref } from '@/components/dashboard/types'
 
@@ -86,7 +87,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           filter: (node) => !(node instanceof Element && node.hasAttribute('data-dialog-root')),
         })
         if (blob) {
-          setScreenshot(new File([blob], `capture_${Date.now()}.png`, { type: 'image/png' }))
+          setScreenshot(await fitScreenshot(blob)) // under the tracker's 5 MB (LIVA #1460)
         }
       } catch {
         // Capture failure must not block reporting — the modal is already open.
